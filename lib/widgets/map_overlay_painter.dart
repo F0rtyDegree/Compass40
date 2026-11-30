@@ -53,6 +53,9 @@ class MapOverlayPainter extends CustomPainter {
   /// Стиль линии загруженного трека.
   final int loadedTrackLineStyle;
 
+  /// Множитель толщины всех линий на карте.
+  final double mapLineScale;
+
   /// Экранная позиция прицела. Центр кругов расстояния.
   final Offset? crosshairScreenPoint;
 
@@ -85,6 +88,7 @@ class MapOverlayPainter extends CustomPainter {
     this.trackLineStyle = AppConstants.trackLineStyleDefault,
     this.trackColor = AppConstants.trackColorDefault,
     this.loadedTrackLineStyle = AppConstants.loadedTrackLineStyleDefault,
+    this.mapLineScale = AppConstants.mapLineScaleDefault,
   });
 
   @override
@@ -220,7 +224,7 @@ class MapOverlayPainter extends CustomPainter {
 
     final circlePaint = Paint()
       ..color = Colors.black.withAlpha(180)
-      ..strokeWidth = 2.0
+      ..strokeWidth = 2.0 * mapLineScale
       ..style = PaintingStyle.stroke;
 
     for (final radiusM in radiiMeters) {
@@ -302,7 +306,7 @@ class MapOverlayPainter extends CustomPainter {
     if (loadedTrackLineStyle != 3) {
       final paint = Paint()
         ..color = Color(loadedTrackColor)
-        ..strokeWidth = 3.0
+        ..strokeWidth = 3.0 * mapLineScale
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
@@ -344,7 +348,7 @@ class MapOverlayPainter extends CustomPainter {
 
     final paint = Paint()
       ..color = Color(loadedTrackColor)
-      ..strokeWidth = 3.0
+      ..strokeWidth = 3.0 * mapLineScale
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
@@ -428,7 +432,7 @@ class MapOverlayPainter extends CustomPainter {
 
     final trackPaint = Paint()
       ..color = Color(trackColor).withAlpha((255 * 0.8).round())
-      ..strokeWidth = 6.0
+      ..strokeWidth = 6.0 * mapLineScale
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
@@ -448,7 +452,7 @@ class MapOverlayPainter extends CustomPainter {
     if (trackLineStyle == 3) {
       final linePaint = Paint()
         ..color = Color(trackColor).withAlpha((255 * 0.8).round())
-        ..strokeWidth = 3.0
+        ..strokeWidth = 3.0 * mapLineScale
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
@@ -554,29 +558,31 @@ class MapOverlayPainter extends CustomPainter {
   }
 
   void _drawCurrentPosition(Canvas canvas, Offset screen) {
+    final shapeScale = 1.0 + (mapLineScale - 1.0) * 0.5;
+
     final outlinePaint = Paint()
       ..color = Colors.red
-      ..strokeWidth = 4.0
+      ..strokeWidth = 4.0 * mapLineScale
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
 
     final innerShadowPaint = Paint()
       ..color = Colors.black.withAlpha((255 * 0.5).round())
-      ..strokeWidth = 1.5
+      ..strokeWidth = 1.5 * mapLineScale
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
 
     if (!isGpsActive) {
-      canvas.drawCircle(screen, 12, innerShadowPaint);
-      canvas.drawCircle(screen, 12, outlinePaint);
+      canvas.drawCircle(screen, 12 * shapeScale, innerShadowPaint);
+      canvas.drawCircle(screen, 12 * shapeScale, outlinePaint);
       return;
     }
 
     final path = Path()
-      ..moveTo(0, -30)
-      ..lineTo(15, 15)
-      ..lineTo(0, 10)
-      ..lineTo(-15, 15)
+      ..moveTo(0, -30 * shapeScale)
+      ..lineTo(15 * shapeScale, 15 * shapeScale)
+      ..lineTo(0, 10 * shapeScale)
+      ..lineTo(-15 * shapeScale, 15 * shapeScale)
       ..close();
 
     canvas.save();
@@ -625,44 +631,52 @@ class MapOverlayPainter extends CustomPainter {
   }
 
   void _drawLine(Canvas canvas, Offset from, Offset to) {
-    final backgroundPaint = Paint()
-      ..color = Colors.white.withAlpha(200)
-      ..strokeWidth = 4.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final paint = Paint()
-      ..color = Colors.red.withAlpha((255 * 0.7).round())
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    _drawDashedLine(canvas, from, to, backgroundPaint);
-    _drawDashedLine(canvas, from, to, paint);
+    _drawTargetDashedPath(canvas, [from, to]);
   }
 
   void _drawRoute(Canvas canvas, Offset userScreen, Offset targetScreen) {
-    final backgroundPaint = Paint()
-      ..color = Colors.white.withAlpha(200)
-      ..strokeWidth = 4.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final paint = Paint()
-      ..color = Colors.red.withAlpha((255 * 0.7).round())
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
     final screenPoints = <Offset>[
       userScreen,
       ...routeImagePoints.map(imageToScreen),
       targetScreen,
     ];
+    _drawTargetDashedPath(canvas, screenPoints);
+  }
 
+  void _drawTargetDashedPath(Canvas canvas, List<Offset> screenPoints) {
+    if (screenPoints.length < 2) return;
+
+    final backgroundPaint = Paint()
+      ..color = Colors.white.withAlpha(235)
+      ..strokeWidth = 8.5 * mapLineScale
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final paint = Paint()
+      ..color = Colors.red.withAlpha(235)
+      ..strokeWidth = 4.5 * mapLineScale
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()..moveTo(screenPoints.first.dx, screenPoints.first.dy);
     for (int i = 1; i < screenPoints.length; i++) {
-      _drawDashedLine(canvas, screenPoints[i - 1], screenPoints[i], backgroundPaint);
-      _drawDashedLine(canvas, screenPoints[i - 1], screenPoints[i], paint);
+      path.lineTo(screenPoints[i].dx, screenPoints[i].dy);
+    }
+
+    const dashLength = 14.0;
+    const gapLength = 10.0;
+
+    for (final metric in path.computeMetrics()) {
+      double distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + dashLength, metric.length);
+        final segment = metric.extractPath(distance, end);
+        canvas.drawPath(segment, backgroundPaint);
+        canvas.drawPath(segment, paint);
+        distance += dashLength + gapLength;
+      }
     }
   }
 
@@ -701,31 +715,6 @@ class MapOverlayPainter extends CustomPainter {
     if (labelPos == null) return;
 
     _drawPreparedLabel(canvas, distTp, labelPos);
-  }
-
-  void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {
-    const dashLength = 10.0;
-    const gapLength = 6.0;
-    final totalLength = (to - from).distance;
-    if (totalLength < 1) return;
-
-    final direction = (to - from) / totalLength;
-    double drawn = 0;
-    bool drawing = true;
-
-    while (drawn < totalLength) {
-      final segLen = drawing ? dashLength : gapLength;
-      final end = math.min(drawn + segLen, totalLength);
-      if (drawing) {
-        canvas.drawLine(
-          from + direction * drawn,
-          from + direction * end,
-          paint,
-        );
-      }
-      drawn = end;
-      drawing = !drawing;
-    }
   }
 
   /// Возвращает (t0, t1) — параметры видимой части отрезка p1-p2 внутри rect,
@@ -934,6 +923,9 @@ class MapOverlayPainter extends CustomPainter {
       return true;
     }
     if (oldDelegate.loadedTrackLineStyle != loadedTrackLineStyle) {
+      return true;
+    }
+    if (oldDelegate.mapLineScale != mapLineScale) {
       return true;
     }
 

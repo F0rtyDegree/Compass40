@@ -29,21 +29,6 @@ class NavigationMethod {
 
   static const List<NavigationMethod> builtInMethods = [
     azimuth,
-    NavigationMethod(
-      id: 'foot',
-      title: 'Пешком (foot)',
-      profileName: 'foot',
-    ),
-    NavigationMethod(
-      id: 'trekking',
-      title: 'Велосипед (trekking)',
-      profileName: 'trekking',
-    ),
-    NavigationMethod(
-      id: 'car-fast',
-      title: 'Автомобиль (car-fast)',
-      profileName: 'car-fast',
-    ),
   ];
 
   factory NavigationMethod.fromCustomPath(String filePath) {

@@ -48,6 +48,8 @@ class AppConstants {
   static const int trackLineStyleDefault = 0;
   static const String prefLoadedTrackLineStyle = 'loadedTrackLineStyle';
   static const int loadedTrackLineStyleDefault = 3;
+  static const String prefMapLineScale = 'mapLineScale';
+  static const double mapLineScaleDefault = 1.0;
   static const double trackDashLength = 12.0;
   static const double trackDashGap = 8.0;
   static const double trackDotStep = 15.0;

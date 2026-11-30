@@ -33,6 +33,7 @@
     int _trackLineStyle = AppConstants.trackLineStyleDefault;
     int _trackColor = AppConstants.trackColorDefault;
     int _loadedTrackLineStyle = AppConstants.loadedTrackLineStyleDefault;
+    double _mapLineScale = AppConstants.mapLineScaleDefault;
     String _defaultNavMethodId = AppConstants.navMethodDefault;
     List<NavigationMethod> _navigationMethods = NavigationMethod.builtInMethods;
     bool _isBRouterInstalled = false;
@@ -89,6 +90,10 @@
       _loadedTrackLineStyle =
           prefs.getInt(AppConstants.prefLoadedTrackLineStyle) ??
               AppConstants.loadedTrackLineStyleDefault;
+      _mapLineScale =
+          (prefs.getDouble(AppConstants.prefMapLineScale) ??
+                  AppConstants.mapLineScaleDefault)
+              .clamp(0.5, 2.5);
 
       _isBRouterInstalled = await BRouterService.isInstalled();
       _navigationMethods = await NavigationMethodService.getAllMethods();
@@ -158,6 +163,7 @@
       await prefs.setInt(AppConstants.prefTrackLineStyle, _trackLineStyle);
       await prefs.setInt(AppConstants.prefTrackColor, _trackColor);
       await prefs.setInt(AppConstants.prefLoadedTrackLineStyle, _loadedTrackLineStyle);
+      await prefs.setDouble(AppConstants.prefMapLineScale, _mapLineScale);
       await NavigationMethodService.setDefaultMethodId(_defaultNavMethodId);
 
       await prefs.setBool(
@@ -849,7 +855,29 @@
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Толщина линий:',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '${_mapLineScale.toStringAsFixed(1)}x',
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: _mapLineScale,
+                        min: 0.5,
+                        max: 2.5,
+                        divisions: 20,
+                        label: '${_mapLineScale.toStringAsFixed(1)}x',
+                        onChanged: (v) => setState(() => _mapLineScale = v),
+                      ),
+                      const SizedBox(height: 8),
                       const Divider(),
 
                       // === Озвучка ===

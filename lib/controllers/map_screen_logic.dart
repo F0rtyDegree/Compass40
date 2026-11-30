@@ -202,6 +202,7 @@ class MapScreenLogic {
     await trackManager.loadTrackLineStyle();
     await trackManager.loadTrackColor();
     await trackManager.loadLoadedTrackLineStyle();
+    await trackManager.loadMapLineScale();
     _calibrationService.setMagneticDeclination(magneticDeclination);
     magneticDeclinationNotifier.addListener(_onMagneticDeclinationChanged);
     await _loadLastProject();

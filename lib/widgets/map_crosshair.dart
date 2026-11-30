@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class MapCrosshair extends StatelessWidget {
   final bool inCenter;
   final ValueNotifier<bool>? feedback;
+  final double lineScale;
 
   const MapCrosshair({
     super.key,
     this.inCenter = true,
     this.feedback,
+    this.lineScale = 1.0,
   });
 
   @override
@@ -49,9 +51,9 @@ class MapCrosshair extends StatelessWidget {
               Positioned(
                 left: position.dx - 30,
                 top: position.dy - 30,
-                child: const CustomPaint(
-                  size: Size(60, 60),
-                  painter: _CrosshairPainter(),
+                child: CustomPaint(
+                  size: const Size(60, 60),
+                  painter: _CrosshairPainter(lineScale: lineScale),
                 ),
               ),
             ],
@@ -116,7 +118,9 @@ class _RippleAnimationState extends State<_RippleAnimation>
 }
 
 class _CrosshairPainter extends CustomPainter {
-  const _CrosshairPainter();
+  final double lineScale;
+
+  const _CrosshairPainter({this.lineScale = 1.0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -128,12 +132,12 @@ class _CrosshairPainter extends CustomPainter {
 
     final paint = Paint()
       ..color = Colors.red
-      ..strokeWidth = 4.0
+      ..strokeWidth = 4.0 * lineScale
       ..style = PaintingStyle.stroke;
 
     final shadowPaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 8.0
+      ..strokeWidth = 8.0 * lineScale
       ..style = PaintingStyle.stroke;
 
     // Белая подложка (с выступом 2 px на торцах лучей для полного обрамления)
@@ -141,10 +145,12 @@ class _CrosshairPainter extends CustomPainter {
     // Основные линии
     _drawLines(canvas, center, lineLen, gap, paint);
 
+    final dotScale = 1.0 + (lineScale - 1.0) * 0.5;
+
     // Белая окантовка центральной точки (под точкой)
     canvas.drawCircle(
       center,
-      3.5,
+      3.5 * dotScale,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.fill,
@@ -153,7 +159,7 @@ class _CrosshairPainter extends CustomPainter {
     // Центральная точка
     canvas.drawCircle(
       center,
-      2.0,
+      2.0 * dotScale,
       Paint()
         ..color = Colors.red
         ..style = PaintingStyle.fill,
@@ -194,5 +200,6 @@ class _CrosshairPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CrosshairPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CrosshairPainter oldDelegate) =>
+      oldDelegate.lineScale != lineScale;
 }

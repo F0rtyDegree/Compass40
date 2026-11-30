@@ -222,6 +222,16 @@ class MapTrackManager {
     });
   }
 
+  /// Читает множитель толщины линий на карте из SharedPreferences.
+  Future<void> loadMapLineScale() async {
+    final prefs = await SharedPreferences.getInstance();
+    final scale = prefs.getDouble(AppConstants.prefMapLineScale);
+    if (scale == null) return;
+    setState(() {
+      state.mapLineScale = scale;
+    });
+  }
+
   /// Пересчитывает пиксели загруженного трека под текущую привязку.
   void _recalculateLoadedTrackImagePoints() {
     if (state.loadedTrackGpsPoints.isEmpty) {

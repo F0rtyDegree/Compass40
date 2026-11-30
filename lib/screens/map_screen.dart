@@ -177,6 +177,7 @@ class _MapScreenState extends State<MapScreen> {
                   await _logic.trackManager.loadTrackLineStyle();
                   await _logic.trackManager.loadTrackColor();
                   await _logic.trackManager.loadLoadedTrackLineStyle();
+                  await _logic.trackManager.loadMapLineScale();
                   await _logic.followController.loadRotateModeTimeout();
                   await _logic.updateRouteForActiveTarget(
                     syncDefaultFromSettings: true,
@@ -294,6 +295,7 @@ class _MapScreenState extends State<MapScreen> {
                   trackLineStyle: _state.trackLineStyle,
                   trackColor: _state.trackColor,
                   loadedTrackLineStyle: _state.loadedTrackLineStyle,
+                  mapLineScale: _state.mapLineScale,
                   targets: _state.activeTarget != null
                       ? [_state.activeTarget!]
                       : const [],
@@ -350,6 +352,7 @@ class _MapScreenState extends State<MapScreen> {
                         MapCrosshair(
                           inCenter: _state.crosshairInCenter,
                           feedback: _state.crosshairFeedback,
+                          lineScale: _state.mapLineScale,
                         ),
                     ],
                   );

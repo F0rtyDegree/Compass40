@@ -97,6 +97,9 @@ class MapScreenState {
   /// Стиль линии загруженного трека: 0 — сплошная, 1 — пунктир, 2 — точки, 3 — стрелки.
   int loadedTrackLineStyle = AppConstants.loadedTrackLineStyleDefault;
 
+  /// Множитель толщины всех линий на карте (курс, маршрут, треки).
+  double mapLineScale = AppConstants.mapLineScaleDefault;
+
   // Текущая позиция пользователя
   Offset? currentUserImagePoint;
   bool isGpsActive = false;
