@@ -32,7 +32,10 @@ class MapScreen extends StatefulWidget {
   final ValueNotifier<bool> isRecordingTrackNotifier;
   final ValueNotifier<int> trackPointTickNotifier;
   final ValueNotifier<String> trackTooltipNotifier;
+  final ValueNotifier<double> recordedTrackDistanceNotifier;
+  final ValueNotifier<DateTime?> recordedTrackStartTimeNotifier;
   final VoidCallback? onToggleRecording;
+  final Future<void> Function()? onSettingsChanged;
   final Function(double lat, double lon, double? distance, DateTime createdAt)?
   onAnchorAdded;
   final StartNavigationCallback? onStartNavigation;
@@ -47,12 +50,16 @@ class MapScreen extends StatefulWidget {
     required this.isRecordingTrackNotifier,
     required this.trackPointTickNotifier,
     required this.trackTooltipNotifier,
+    required this.recordedTrackDistanceNotifier,
+    required this.recordedTrackStartTimeNotifier,
     this.onToggleRecording,
+    this.onSettingsChanged,
     this.onAnchorAdded,
     this.onStartNavigation,
     this.onCancelNavigation,
     this.onSetWaypoint,
-  }); 
+  });
+ 
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -77,6 +84,27 @@ class _MapScreenState extends State<MapScreen> {
   int _lastTotal = -1;
   String _lastRmseStr = '';
   String _lastWorstInfo = '';
+  FollowBadgeConfig _followBadgeConfig = const FollowBadgeConfig();
+
+  Future<void> _loadFollowBadgeConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _followBadgeConfig = FollowBadgeConfig(
+        showDistance:
+            prefs.getBool(AppConstants.prefFollowBadgeShowDistance) ?? true,
+        showDuration:
+            prefs.getBool(AppConstants.prefFollowBadgeShowDuration) ?? false,
+        showTime:
+            prefs.getBool(AppConstants.prefFollowBadgeShowTime) ?? false,
+        showSpeed:
+            prefs.getBool(AppConstants.prefFollowBadgeShowSpeed) ?? false,
+        cycleIntervalSec:
+            prefs.getInt(AppConstants.prefFollowBadgeCycleSec) ??
+                AppConstants.followBadgeCycleDefaultSec,
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -104,6 +132,7 @@ class _MapScreenState extends State<MapScreen> {
       askDistanceDialog: _showPhotoSeverDistanceDialog,
       onAnchorsChangedForStatus: _updateStatusText, // <-- Наша новая связь
     );
+    _loadFollowBadgeConfig();
     _logic.init().then(
       (_) => _updateStatusText(),
     ); // Обновляем статус после инициализации
@@ -179,6 +208,9 @@ class _MapScreenState extends State<MapScreen> {
                   await _logic.trackManager.loadLoadedTrackLineStyle();
                   await _logic.trackManager.loadMapLineScale();
                   await _logic.followController.loadRotateModeTimeout();
+                  await _logic.loadRoutingSettings();
+                  await _loadFollowBadgeConfig();
+                  await widget.onSettingsChanged?.call();
                   await _logic.updateRouteForActiveTarget(
                     syncDefaultFromSettings: true,
                   );
@@ -367,6 +399,14 @@ class _MapScreenState extends State<MapScreen> {
                     totalCount: _logic.totalAnchorCount,
                     usedCount: _logic.usedAnchorCount,
                     distanceMeters: _logic.distanceToCrosshairMeters,
+                    followMode: _state.followMode,
+                    followConfig: _followBadgeConfig,
+                    gpsDataNotifier: widget.gpsDataNotifier,
+                    isRecordingTrackNotifier: widget.isRecordingTrackNotifier,
+                    recordedTrackDistanceNotifier:
+                        widget.recordedTrackDistanceNotifier,
+                    recordedTrackStartTimeNotifier:
+                        widget.recordedTrackStartTimeNotifier,
                   ),
                 ),
               Positioned(top: 12, left: 12, child: _buildModeIndicator()),

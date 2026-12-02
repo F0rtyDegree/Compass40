@@ -29,6 +29,9 @@
     final _gpsAveragingSamplesController = TextEditingController();
     final _rotateModeTimeoutController = TextEditingController();
     final _announcePeriodController = TextEditingController();
+    final _offRouteDeviationController = TextEditingController();
+    final _offRouteRerouteTimeoutController = TextEditingController();
+    final _followBadgeCycleController = TextEditingController();
     int _loadedTrackColor = AppConstants.loadedTrackColorDefault;
     int _trackLineStyle = AppConstants.trackLineStyleDefault;
     int _trackColor = AppConstants.trackColorDefault;
@@ -37,10 +40,15 @@
     String _defaultNavMethodId = AppConstants.navMethodDefault;
     List<NavigationMethod> _navigationMethods = NavigationMethod.builtInMethods;
     bool _isBRouterInstalled = false;
+    bool _followBadgeShowDistance = true;
+    bool _followBadgeShowDuration = false;
+    bool _followBadgeShowTime = false;
+    bool _followBadgeShowSpeed = false;
     double _compassSmoothness = AppConstants.compassSmoothnessDefault.toDouble();
     CompassMode _compassMode = CompassMode.magnetic;
     bool _announceTargetEnabled = true;
     bool _announceScreenOffEnabled = false;
+
 
     @override
     void initState() {
@@ -100,6 +108,29 @@
       _defaultNavMethodId = await NavigationMethodService.getDefaultMethodId(
         isBrouterInstalled: _isBRouterInstalled,
       );
+
+      _offRouteDeviationController.text =
+          (prefs.getDouble(AppConstants.prefOffRouteDeviationMeters) ??
+                  AppConstants.offRouteDeviationDefaultMeters)
+              .round()
+              .toString();
+      _offRouteRerouteTimeoutController.text =
+          (prefs.getInt(AppConstants.prefOffRouteRerouteTimeoutSec) ??
+                  AppConstants.offRouteRerouteTimeoutDefaultSec)
+              .toString();
+
+      _followBadgeShowDistance =
+          prefs.getBool(AppConstants.prefFollowBadgeShowDistance) ?? true;
+      _followBadgeShowDuration =
+          prefs.getBool(AppConstants.prefFollowBadgeShowDuration) ?? false;
+      _followBadgeShowTime =
+          prefs.getBool(AppConstants.prefFollowBadgeShowTime) ?? false;
+      _followBadgeShowSpeed =
+          prefs.getBool(AppConstants.prefFollowBadgeShowSpeed) ?? false;
+      _followBadgeCycleController.text =
+          (prefs.getInt(AppConstants.prefFollowBadgeCycleSec) ??
+                  AppConstants.followBadgeCycleDefaultSec)
+              .toString();
 
       _compassSmoothness =
           (prefs.getInt(AppConstants.prefCompassSmoothness) ??
@@ -165,6 +196,46 @@
       await prefs.setInt(AppConstants.prefLoadedTrackLineStyle, _loadedTrackLineStyle);
       await prefs.setDouble(AppConstants.prefMapLineScale, _mapLineScale);
       await NavigationMethodService.setDefaultMethodId(_defaultNavMethodId);
+
+      final offRouteDeviation =
+          double.tryParse(_offRouteDeviationController.text);
+      await prefs.setDouble(
+        AppConstants.prefOffRouteDeviationMeters,
+        (offRouteDeviation != null && offRouteDeviation > 0)
+            ? offRouteDeviation
+            : AppConstants.offRouteDeviationDefaultMeters,
+      );
+
+      final offRouteTimeout =
+          int.tryParse(_offRouteRerouteTimeoutController.text) ??
+              AppConstants.offRouteRerouteTimeoutDefaultSec;
+      await prefs.setInt(
+        AppConstants.prefOffRouteRerouteTimeoutSec,
+        offRouteTimeout < 0 ? 0 : offRouteTimeout,
+      );
+
+      await prefs.setBool(
+        AppConstants.prefFollowBadgeShowDistance,
+        _followBadgeShowDistance,
+      );
+      await prefs.setBool(
+        AppConstants.prefFollowBadgeShowDuration,
+        _followBadgeShowDuration,
+      );
+      await prefs.setBool(
+        AppConstants.prefFollowBadgeShowTime,
+        _followBadgeShowTime,
+      );
+      await prefs.setBool(
+        AppConstants.prefFollowBadgeShowSpeed,
+        _followBadgeShowSpeed,
+      );
+      final cycleSec = int.tryParse(_followBadgeCycleController.text) ??
+          AppConstants.followBadgeCycleDefaultSec;
+      await prefs.setInt(
+        AppConstants.prefFollowBadgeCycleSec,
+        cycleSec < 1 ? 1 : cycleSec,
+      );
 
       await prefs.setBool(
           AppConstants.prefAnnounceTargetEnabled, _announceTargetEnabled);
@@ -270,10 +341,15 @@
       }
     }
     Future<void> _pickCustomBrfProfile(BuildContext context) async {
-      Directory rootDir = Directory(AppConstants.brouterProfilesDir);
-      if (!await rootDir.exists()) {
-        rootDir = Directory('/storage/emulated/0');
+      Directory? foundDir;
+      for (final path in AppConstants.brouterProfilesDirs) {
+        final dir = Directory(path);
+        if (await dir.exists()) {
+          foundDir = dir;
+          break;
+        }
       }
+      final rootDir = foundDir ?? Directory('/storage/emulated/0');
       if (!await rootDir.exists()) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -364,6 +440,9 @@
       _gpsAveragingSamplesController.dispose();
       _rotateModeTimeoutController.dispose();
       _announcePeriodController.dispose();
+      _offRouteDeviationController.dispose();
+      _offRouteRerouteTimeoutController.dispose();
+      _followBadgeCycleController.dispose();
       super.dispose();
     }
 
@@ -748,7 +827,7 @@
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Другой (load)',
+                                'Еще (load)',
                                 style: TextStyle(
                                   fontSize: 16,
                                   color:
@@ -758,6 +837,75 @@
                             ],
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildTextFieldRow(
+                        'Порог схода с маршрута:',
+                        _offRouteDeviationController,
+                        '${AppConstants.offRouteDeviationDefaultMeters.round()}',
+                        suffix: 'м',
+                      ),
+                      const SizedBox(height: 10),
+                      _buildTextFieldRow(
+                        'Автопересчёт маршрута:',
+                        _offRouteRerouteTimeoutController,
+                        '${AppConstants.offRouteRerouteTimeoutDefaultSec}',
+                        suffix: 'сек',
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Плашка в сопровождении:',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _followBadgeShowDistance,
+                            onChanged: (v) => setState(
+                              () => _followBadgeShowDistance = v ?? false,
+                            ),
+                          ),
+                          const Text('Дистанция пройденного'),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _followBadgeShowDuration,
+                            onChanged: (v) => setState(
+                              () => _followBadgeShowDuration = v ?? false,
+                            ),
+                          ),
+                          const Text('Время в пути'),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _followBadgeShowTime,
+                            onChanged: (v) => setState(
+                              () => _followBadgeShowTime = v ?? false,
+                            ),
+                          ),
+                          const Text('Текущее время'),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _followBadgeShowSpeed,
+                            onChanged: (v) => setState(
+                              () => _followBadgeShowSpeed = v ?? false,
+                            ),
+                          ),
+                          const Text('Текущая скорость'),
+                        ],
+                      ),
+                      _buildTextFieldRow(
+                        'Интервал смены:',
+                        _followBadgeCycleController,
+                        '${AppConstants.followBadgeCycleDefaultSec}',
+                        suffix: 'сек',
                       ),
                       const SizedBox(height: 10),
                       Text('Активный трек',

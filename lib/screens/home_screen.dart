@@ -220,7 +220,13 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
                           _state.isRecordingTrackNotifier,
                       trackPointTickNotifier: _state.trackPointTickNotifier,
                       trackTooltipNotifier: _state.trackTooltipNotifier,
+                      recordedTrackDistanceNotifier:
+                          _state.recordedTrackDistanceNotifier,
+                      recordedTrackStartTimeNotifier:
+                          _state.recordedTrackStartTimeNotifier,
                       onToggleRecording: _logic.toggleTrackRecording,
+                      onSettingsChanged: _logic.reloadSettings,
+
                       onAnchorAdded: (lat, lon, distance, createdAt) async {
                         final items = await _logService.addMapAnchorLogEntry(
                           currentLogItems: _state.logItems,

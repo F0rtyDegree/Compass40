@@ -43,13 +43,15 @@ class BRouterService {
     required NavigationMethod method,
   }) async {
     try {
+      final profilePath = method.customFilePath;
+      if (profilePath == null || profilePath.isEmpty) {
+        return const BRouterResponse.failure('Не указан профиль .brf');
+      }
+
       final args = <String, dynamic>{
         'lats': <double>[startLat, targetLat],
         'lons': <double>[startLon, targetLon],
-        if (method.isCustom && method.customFilePath != null)
-          'remoteProfilePath': method.customFilePath
-        else
-          'v': method.profileName ?? 'foot',
+        'remoteProfilePath': profilePath,
       };
 
       final responseString =

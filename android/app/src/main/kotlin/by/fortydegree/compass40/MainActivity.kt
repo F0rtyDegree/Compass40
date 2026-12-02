@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : FlutterActivity() {
     private val INTENT_CHANNEL = "by.fortydegree.compass40/intent"
@@ -26,6 +27,7 @@ class MainActivity : FlutterActivity() {
     private val NOTIFICATION_ID = 888
 
     private var screenReceiver: android.content.BroadcastReceiver? = null
+    private val brouterRequestSeq = AtomicInteger(0)
 
     companion object {
         @JvmStatic
@@ -129,13 +131,16 @@ class MainActivity : FlutterActivity() {
                         "getRoute" -> {
                             val lats = call.argument<List<Double>>("lats")?.toDoubleArray()
                             val lons = call.argument<List<Double>>("lons")?.toDoubleArray()
-                            val profile = call.argument<String>("v") ?: "foot"
                             val remoteProfilePath = call.argument<String>("remoteProfilePath")
                             if (lats == null || lons == null || lats.size < 2 || lons.size < 2) {
                                 result.success("Error: Некорректные координаты")
                                 return@setMethodCallHandler
                             }
-                            getBRouterRoute(lats, lons, profile, remoteProfilePath, result)
+                            if (remoteProfilePath.isNullOrBlank()) {
+                                result.success("Error: Не указан файл профиля .brf")
+                                return@setMethodCallHandler
+                            }
+                            getBRouterRoute(lats, lons, remoteProfilePath, result)
                         }
                         else -> result.notImplemented()
                     }
@@ -155,10 +160,10 @@ class MainActivity : FlutterActivity() {
     private fun getBRouterRoute(
         lats: DoubleArray,
         lons: DoubleArray,
-        profile: String,
-        remoteProfilePath: String?,
+        remoteProfilePath: String,
         result: MethodChannel.Result
     ) {
+        val currentRequestId = brouterRequestSeq.incrementAndGet()
         val intent = Intent().apply {
             component = ComponentName("btools.routingapp", "btools.routingapp.BRouterService")
         }
@@ -166,41 +171,42 @@ class MainActivity : FlutterActivity() {
         var replied = false
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val conn = this
                 Thread {
                     var track: String? = null
                     try {
-                        val params = Bundle().apply {
-                            putDoubleArray("lats", lats)
-                            putDoubleArray("lons", lons)
-                            putString("trackFormat", "gpx")
-                            putString("maxRunningTime", "15")
-                            // Увеличиваем порог привязки к дороге с 250 м до 1000 м
-                            putString("extraParams", "waypointCatchingRange=1000")
-
-                            if (!remoteProfilePath.isNullOrBlank()) {
-                                val file = java.io.File(remoteProfilePath)
-                                if (!file.exists() || !file.canRead()) {
-                                    track = "Error: Файл профиля не найден (${file.name})"
-                                } else {
-                                    putString("remoteProfile", file.readText(Charsets.UTF_8))
-                                }
+                        if (currentRequestId != brouterRequestSeq.get()) {
+                            track = "Error: Запрос устарел"
+                        } else {
+                            val file = java.io.File(remoteProfilePath)
+                            if (!file.exists() || !file.canRead()) {
+                                track = "Error: Файл профиля не найден (${file.name})"
                             } else {
-                                putString("v", profile)
-                            }
-                        }
-                        if (track == null && service != null) {
-                            val data = Parcel.obtain()
-                            val reply = Parcel.obtain()
-                            try {
-                                data.writeInterfaceToken("btools.routingapp.IBRouterService")
-                                data.writeInt(1)
-                                params.writeToParcel(data, 0)
-                                service.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
-                                reply.readException()
-                                track = reply.readString()
-                            } finally {
-                                reply.recycle()
-                                data.recycle()
+                                val params = Bundle().apply {
+                                    putDoubleArray("lats", lats)
+                                    putDoubleArray("lons", lons)
+                                    putString("v", "remote")
+                                    putString("remoteProfile", file.readText(Charsets.UTF_8))
+                                    putString("trackFormat", "gpx")
+                                    putString("maxRunningTime", "15")
+                                    // Увеличиваем порог привязки к дороге с 250 м до 1000 м
+                                    putString("extraParams", "waypointCatchingRange=1000")
+                                }
+                                if (service != null) {
+                                    val data = Parcel.obtain()
+                                    val reply = Parcel.obtain()
+                                    try {
+                                        data.writeInterfaceToken("btools.routingapp.IBRouterService")
+                                        data.writeInt(1)
+                                        params.writeToParcel(data, 0)
+                                        service.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
+                                        reply.readException()
+                                        track = reply.readString()
+                                    } finally {
+                                        reply.recycle()
+                                        data.recycle()
+                                    }
+                                }
                             }
                         }
                     } catch (e: Exception) {
@@ -208,7 +214,7 @@ class MainActivity : FlutterActivity() {
                         track = "Error: ${e.message ?: "Ошибка вызова BRouter"}"
                     } finally {
                         try {
-                            unbindService(this)
+                            unbindService(conn)
                         } catch (_: Exception) {
                         }
                     }

@@ -76,7 +76,7 @@ class HomeNavigationActions {
         trueBearingDegrees: trueBearing,
       );
 
-      logic.setTarget(coords);
+      await logic.setTargetFromHome(coords);
 
       await logic.addTargetCreationLogEntry(
         baseLatitude: startLat,

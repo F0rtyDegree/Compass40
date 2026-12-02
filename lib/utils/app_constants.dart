@@ -36,10 +36,25 @@ class AppConstants {
   static const String prefCustomBrfProfiles = 'customBrfProfiles';
   static const String prefPersistedActiveTarget = 'persistedActiveTarget';
 
+  static const String prefOffRouteDeviationMeters = 'offRouteDeviationMeters';
+  static const String prefOffRouteRerouteTimeoutSec = 'offRouteRerouteTimeoutSec';
+  static const double offRouteDeviationDefaultMeters = 40.0;
+  static const int offRouteRerouteTimeoutDefaultSec = 15;
+
+  static const String prefFollowBadgeShowDistance = 'followBadgeShowDistance';
+  static const String prefFollowBadgeShowDuration = 'followBadgeShowDuration';
+  static const String prefFollowBadgeShowTime = 'followBadgeShowTime';
+  static const String prefFollowBadgeShowSpeed = 'followBadgeShowSpeed';
+  static const String prefFollowBadgeCycleSec = 'followBadgeCycleSec';
+  static const int followBadgeCycleDefaultSec = 3;
+
   static const String navMethodAzimuth = 'azimuth';
   static const String navMethodDefault = navMethodAzimuth;
-  static const String brouterProfilesDir =
-      '/sdcard/Android/media/btools.routingapp/brouter/profiles2';
+  static const List<String> brouterProfilesDirs = [
+    '/storage/emulated/0/Android/media/btools.routingapp/brouter/profiles2',
+    '/storage/emulated/0/brouter/profiles2',
+    '/storage/emulated/0/Android/data/btools.routingapp/files/brouter/profiles2',
+  ];
 
   static const int loadedTrackColorDefault = 0xFF00BCD4;
   static const int trackColorDefault = 0xFFF44336;

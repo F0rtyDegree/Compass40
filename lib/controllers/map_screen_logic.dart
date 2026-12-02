@@ -132,6 +132,11 @@ class MapScreenLogic {
   static const String _compensationPrefKey =
       AppConstants.prefAnchorCompensationMs;
 
+  double _offRouteDeviationMeters = AppConstants.offRouteDeviationDefaultMeters;
+  int _offRouteRerouteTimeoutSec = AppConstants.offRouteRerouteTimeoutDefaultSec;
+  DateTime? _offRouteSince;
+  bool _isFetchingRoute = false;
+
   Future<void> init() async {
     anchorManager = MapAnchorManager(
       calibrationService: _calibrationService,
@@ -198,6 +203,7 @@ class MapScreenLogic {
       recalculateTargetsAfterNewAnchor();
     };
     await followController.loadRotateModeTimeout();
+    await loadRoutingSettings();
     await trackManager.loadLoadedTrackColor();
     await trackManager.loadTrackLineStyle();
     await trackManager.loadTrackColor();
@@ -1318,7 +1324,19 @@ class MapScreenLogic {
   // Маршрут BRouter
   // --------------------------------------------------------
 
+  Future<void> loadRoutingSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    _offRouteDeviationMeters =
+        prefs.getDouble(AppConstants.prefOffRouteDeviationMeters) ??
+            AppConstants.offRouteDeviationDefaultMeters;
+    _offRouteRerouteTimeoutSec =
+        prefs.getInt(AppConstants.prefOffRouteRerouteTimeoutSec) ??
+            AppConstants.offRouteRerouteTimeoutDefaultSec;
+    _offRouteSince = null;
+  }
+
   void clearRoute() {
+    _offRouteSince = null;
     setState(() {
       state.routeGpsPoints = [];
       state.routeImagePoints = [];
@@ -1365,13 +1383,22 @@ class MapScreenLogic {
       return;
     }
 
-    final response = await BRouterService.getRoute(
-      startLat: gps.latitude!,
-      startLon: gps.longitude!,
-      targetLat: active.latitude!,
-      targetLon: active.longitude!,
-      method: method,
-    );
+    if (_isFetchingRoute) return;
+    _isFetchingRoute = true;
+    _offRouteSince = null;
+
+    final BRouterResponse response;
+    try {
+      response = await BRouterService.getRoute(
+        startLat: gps.latitude!,
+        startLon: gps.longitude!,
+        targetLat: active.latitude!,
+        targetLon: active.longitude!,
+        method: method,
+      );
+    } finally {
+      _isFetchingRoute = false;
+    }
 
     if (state.isDisposed) return;
 
@@ -1411,6 +1438,8 @@ class MapScreenLogic {
   void _trimRouteToCurrentPosition(double userLat, double userLon) {
     if (state.routeGpsPoints.length < 2) return;
 
+    // Петли и самопересечения маршрута при движении к цели на практике исключены,
+    // поэтому поиск ближайшей точки выполняется по всему оставшемуся треку.
     int closestIndex = 0;
     double minDistance = double.infinity;
 
@@ -1421,6 +1450,20 @@ class MapScreenLogic {
         minDistance = d;
         closestIndex = i;
       }
+    }
+
+    if (_offRouteRerouteTimeoutSec > 0 &&
+        minDistance > _offRouteDeviationMeters) {
+      final now = DateTime.now();
+      _offRouteSince ??= now;
+      final offRouteSeconds = now.difference(_offRouteSince!).inSeconds;
+      if (offRouteSeconds >= _offRouteRerouteTimeoutSec && !_isFetchingRoute) {
+        _offRouteSince = null;
+        unawaited(updateRouteForActiveTarget());
+        return;
+      }
+    } else {
+      _offRouteSince = null;
     }
 
     if (minDistance > 100.0) return;

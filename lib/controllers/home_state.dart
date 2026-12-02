@@ -65,6 +65,13 @@ class HomeState {
   /// Текст подсказки для кнопки записи трека.
   final ValueNotifier<String> trackTooltipNotifier = ValueNotifier('Начать запись');
 
+  /// Пройденная дистанция текущего записываемого трека (в метрах).
+  final ValueNotifier<double> recordedTrackDistanceNotifier = ValueNotifier(0.0);
+
+  /// Время старта текущего записываемого трека (null, если запись не идёт).
+  final ValueNotifier<DateTime?> recordedTrackStartTimeNotifier =
+      ValueNotifier(null);
+
   void disposeNotifiers() {
     gpsDataNotifier.dispose();
     headingNotifier.dispose();
@@ -81,5 +88,7 @@ class HomeState {
     isRecordingTrackNotifier.dispose();
     trackPointTickNotifier.dispose();
     trackTooltipNotifier.dispose();
+    recordedTrackDistanceNotifier.dispose();
+    recordedTrackStartTimeNotifier.dispose();
   }
 }

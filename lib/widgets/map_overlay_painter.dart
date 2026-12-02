@@ -122,6 +122,9 @@ class MapOverlayPainter extends CustomPainter {
         if (routeImagePoints.length >= 2) {
           _drawRoute(canvas, screen, targetScreen);
           if (routeDistanceMeters != null) {
+            // В режиме маршрута BRouter на карте осознанно выводится только
+            // оставшаяся длина пути по дорогам (без азимута): направление
+            // задаёт линия трека, а азимут по прямой доступен на компасе.
             _drawRouteDistanceLabel(
               canvas,
               screen,
@@ -129,7 +132,8 @@ class MapOverlayPainter extends CustomPainter {
               routeDistanceMeters!,
             );
           }
-        } else {
+        }
+ else {
           _drawLine(canvas, screen, targetScreen);
           if (previewDistanceMeters != null && previewBearingDegrees != null) {
             _drawLabels(

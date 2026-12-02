@@ -193,6 +193,7 @@ Future<void> setCompassMode(CompassMode mode) async {
           _lastTrackLon = gpsData.longitude;
           _trackPointCount++;
 
+          state.recordedTrackDistanceNotifier.value = _trackLength;
           state.trackPointTickNotifier.value++;
           _updateTrackTooltip();
         }
@@ -447,6 +448,22 @@ Future<void> setCompassMode(CompassMode mode) async {
     setState(() => state.target = target);
   }
 
+  Future<void> setTargetFromHome(Map<String, double> coords) async {
+    setTarget(coords);
+    final lat = coords['latitude'];
+    final lon = coords['longitude'];
+    if (lat != null && lon != null) {
+      final defaultMethodId = await NavigationMethodService.getDefaultMethodId();
+      await NavigationMethodService.saveActiveTarget(
+        PersistedTargetData(
+          latitude: lat,
+          longitude: lon,
+          methodId: defaultMethodId,
+        ),
+      );
+    }
+  }
+
   Future<void> startNavigationFromExternal(
     double latitude,
     double longitude,
@@ -497,7 +514,13 @@ Future<void> setCompassMode(CompassMode mode) async {
         _lastTrackLat = points.last.$2;
         _lastTrackLon = points.last.$3;
         _trackStartTime = DateTime.parse(points.first.$1).toLocal();
+        state.recordedTrackDistanceNotifier.value = _trackLength;
+        state.recordedTrackStartTimeNotifier.value = _trackStartTime;
         _updateTrackTooltip();
+      } else {
+        _trackStartTime = DateTime.now();
+        state.recordedTrackDistanceNotifier.value = 0.0;
+        state.recordedTrackStartTimeNotifier.value = _trackStartTime;
       }
 
       setState(() {
@@ -511,9 +534,16 @@ Future<void> setCompassMode(CompassMode mode) async {
   Future<void> toggleTrackRecording() async {
     if (state.isRecordingTrack) {
       await _trackRecorder.stop();
+      _trackStartTime = null;
+      _trackLength = 0.0;
+      _lastTrackLat = null;
+      _lastTrackLon = null;
+      _trackPointCount = 0;
       setState(() {
         state.isRecordingTrack = false;
         state.isRecordingTrackNotifier.value = false;
+        state.recordedTrackDistanceNotifier.value = 0.0;
+        state.recordedTrackStartTimeNotifier.value = null;
         state.trackTooltipNotifier.value = 'Начать запись';
       });
       updateNotification(content: 'Запись трэка остановлена');
@@ -528,6 +558,8 @@ Future<void> setCompassMode(CompassMode mode) async {
       setState(() {
         state.isRecordingTrack = true;
         state.isRecordingTrackNotifier.value = true;
+        state.recordedTrackDistanceNotifier.value = 0.0;
+        state.recordedTrackStartTimeNotifier.value = _trackStartTime;
         state.trackTooltipNotifier.value = 'Запись трека...';
       });
       updateNotification(content: 'Идёт запись трэка...');

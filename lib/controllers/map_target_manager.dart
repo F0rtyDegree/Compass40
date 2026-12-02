@@ -44,6 +44,10 @@ class MapTargetManager {
       return;
     }
 
+    if (methodId != null) {
+      await NavigationMethodService.setDefaultMethodId(methodId);
+    }
+
     final resolvedMethodId =
         methodId ?? await NavigationMethodService.getDefaultMethodId();
 
@@ -107,6 +111,8 @@ class MapTargetManager {
     if (active == null || active.latitude == null || active.longitude == null) {
       return;
     }
+
+    await NavigationMethodService.setDefaultMethodId(methodId);
 
     setState(() {
       state.activeNavigationMethodId = methodId;
@@ -193,6 +199,8 @@ class MapTargetManager {
     await onTargetActivatedForRoute?.call();
   }
 
+  // Цели, поставленные на карте, осознанно не записываются в общий журнал
+  // (LogService) — в журнал попадают только цели с экрана TargetScreen.
   Future<void> _activateSingleTarget({
     required Offset imagePoint,
     required double latitude,
