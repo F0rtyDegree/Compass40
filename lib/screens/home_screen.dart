@@ -14,6 +14,7 @@ import '../widgets/record_button.dart';
 import '../controllers/home_logic.dart';
 import '../controllers/home_state.dart';
 import '../controllers/home_navigation_actions.dart';
+import '../services/file_logger.dart';
 import '../services/log_service.dart';
 import '../services/sensor_service.dart';
 import 'dart:async';
@@ -112,7 +113,9 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       // столько, сколько идёт запись.
       Future.delayed(const Duration(seconds: 5), () {
         if (!completer.isCompleted) {
-          print('finalizeTrackAndExport timeout, forcing exit');
+          FileLogger.writeLog(
+            'WARN [HomeScreen.exit]: finalizeTrackAndExport timeout (5s)',
+          );
           completer.complete();
         }
       });
@@ -120,8 +123,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       try {
         await _logic.finalizeTrackAndExport();
       } catch (e, stack) {
-        print('Error finalizing track: $e');
-        print(stack);
+        FileLogger.writeLog('ERROR [HomeScreen.finalizeTrack]: $e\n$stack');
       } finally {
         if (!completer.isCompleted) {
           completer.complete();
@@ -133,7 +135,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       try {
         await _logic.clearWaypoint();
       } catch (e) {
-        print('Error clearing waypoint: $e');
+        FileLogger.writeLog('ERROR [HomeScreen.clearWaypoint]: $e');
       }
 
       _logic.dispose();

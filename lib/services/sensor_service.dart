@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../controllers/home_state.dart';
 import '../utils/app_constants.dart';
+import 'file_logger.dart';
 
 class SensorService {
   static final SensorService _instance = SensorService._internal();
@@ -76,7 +77,7 @@ class SensorService {
         .listen(
           onData,
           onError: (error, stack) {
-            print('GPS stream error: $error\n$stack');
+            FileLogger.writeLog('ERROR [SensorService.gpsStream]: $error\n$stack');
           },
         );
   }

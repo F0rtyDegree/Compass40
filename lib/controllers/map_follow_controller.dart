@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/map_transform_state.dart';
 import '../utils/app_constants.dart';
+import '../utils/geo_utils.dart';
 import 'map_screen_state.dart';
 
 class MapFollowController {
@@ -18,6 +19,11 @@ class MapFollowController {
   bool keepFollowDuringScale = false;
   int rotateModeTimeoutMs = 1000;
   bool isAutoRotating = false;
+
+  bool autoZoomEnabled = AppConstants.autoZoomEnabledDefault;
+  int autoZoomStartY = AppConstants.autoZoomStartYDefault;
+  double autoZoomMinDistanceMeters =
+      AppConstants.autoZoomMinDistanceDefaultMeters;
 
   MapFollowController({
     required this.state,
@@ -35,7 +41,95 @@ class MapFollowController {
             AppConstants.rotateModeTimeoutDefaultMs;
   }
 
-  void enableFollowMode() {
+  Future<void> loadAutoZoomSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    autoZoomEnabled = prefs.getBool(AppConstants.prefAutoZoomEnabled) ??
+        AppConstants.autoZoomEnabledDefault;
+    final rawStartY = prefs.getInt(AppConstants.prefAutoZoomStartY) ??
+        AppConstants.autoZoomStartYDefault;
+    autoZoomStartY = rawStartY < 0 ? 0 : rawStartY;
+    autoZoomMinDistanceMeters =
+        prefs.getDouble(AppConstants.prefAutoZoomMinDistanceMeters) ??
+            AppConstants.autoZoomMinDistanceDefaultMeters;
+  }
+
+  void applyAutoZoomToTarget({
+    required double userLat,
+    required double userLon,
+  }) {
+    if (!state.followMode || !autoZoomEnabled) return;
+    if (state.viewportSize == null || state.imageSize == null) return;
+
+    Offset? targetImagePoint;
+    double? targetLat;
+    double? targetLon;
+
+    if (state.routeImagePoints.length >= 2 && state.routeGpsPoints.length >= 2) {
+      targetImagePoint = state.routeImagePoints.last;
+      final lastRouteGps = state.routeGpsPoints.last;
+      targetLat = lastRouteGps.dy;
+      targetLon = lastRouteGps.dx;
+    } else if (state.activeTarget != null &&
+        state.activeTarget!.latitude != null &&
+        state.activeTarget!.longitude != null) {
+      targetImagePoint = Offset(
+        state.activeTarget!.imageX,
+        state.activeTarget!.imageY,
+      );
+      targetLat = state.activeTarget!.latitude;
+      targetLon = state.activeTarget!.longitude;
+    }
+
+    if (targetImagePoint == null || targetLat == null || targetLon == null) {
+      return;
+    }
+
+    final vp = state.viewportSize!;
+    final crosshairScreen = state.crosshairScreenPoint;
+    final targetScreen = imageToScreen(targetImagePoint);
+
+    final distanceMeters = calculateDistance(
+      userLat,
+      userLon,
+      targetLat,
+      targetLon,
+    );
+    if (distanceMeters < autoZoomMinDistanceMeters) return;
+
+    // Автомасштаб срабатывает когда целевая точка находится
+    // в пределах видимой высоты экрана.
+    final isVisibleOnScreen =
+        targetScreen.dy >= 0 && targetScreen.dy <= vp.height;
+    if (!isVisibleOnScreen) return;
+
+    final maxStartY = vp.height * 0.5;
+    if (autoZoomStartY > maxStartY) {
+      autoZoomStartY = maxStartY.round();
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setInt(AppConstants.prefAutoZoomStartY, autoZoomStartY);
+      });
+    }
+
+    final currentScreenDist = (targetScreen - crosshairScreen).distance;
+    final desiredScreenDist = crosshairScreen.dy - autoZoomStartY;
+    if (currentScreenDist <= 1.0 ||
+        desiredScreenDist <= 1.0 ||
+        currentScreenDist >= desiredScreenDist) {
+      return;
+    }
+
+    final currentScale = state.transformState.scale;
+    final factor = desiredScreenDist / currentScreenDist;
+    final newScale = (currentScale * factor).clamp(
+      AppConstants.minMapScale,
+      AppConstants.maxMapScale,
+    );
+    if ((newScale - currentScale).abs() < 1e-5) return;
+
+    centerMapOnUser(overrideScale: newScale);
+  }
+
+  void enableFollowMode({double? userLat, double? userLon}) {
     if (state.workingPair == null && !_isPhotoSeverActive()) {
       showSnackBar(
         'Режим сопровождения доступен только после привязки карты (добавьте минимум 2 точки привязки)',
@@ -49,6 +143,9 @@ class MapFollowController {
     _recalculateCrosshairImagePoint();
     centerMapOnUser();
     applyHeadingRotation();
+    if (userLat != null && userLon != null) {
+      applyAutoZoomToTarget(userLat: userLat, userLon: userLon);
+    }
   }
 
   void disableFollowMode() {
@@ -59,7 +156,7 @@ class MapFollowController {
     _recalculateCrosshairImagePoint();
   }
 
-  void toggleFollowMode() {
+  void toggleFollowMode({double? userLat, double? userLon}) {
     if (!state.followMode && state.workingPair == null && !_isPhotoSeverActive()) {
       showSnackBar('Режим сопровождения доступен только после привязки карты');
       return;
@@ -67,11 +164,11 @@ class MapFollowController {
     if (state.followMode) {
       disableFollowMode();
     } else {
-      enableFollowMode();
+      enableFollowMode(userLat: userLat, userLon: userLon);
     }
   }
 
-  void centerMapOnUser() {
+  void centerMapOnUser({double? overrideScale}) {
     final imagePoint = state.currentUserImagePoint;
     if (imagePoint == null || state.viewportSize == null) return;
 
@@ -81,12 +178,13 @@ class MapFollowController {
     final targetTranslation = crosshairScreen - vpCenter;
 
     final t = state.transformState;
+    final effectiveScale = overrideScale ?? t.scale;
     final imageSize = state.imageSize;
     if (imageSize == null) return;
 
     final local =
         imagePoint - Offset(imageSize.width / 2, imageSize.height / 2);
-    final scaled = local * t.scale;
+    final scaled = local * effectiveScale;
 
     final angle = t.rotationRadians;
     final cos = math.cos(angle);
@@ -99,7 +197,10 @@ class MapFollowController {
     final newTranslation = targetTranslation - rotated;
 
     setState(() {
-      state.transformState = t.copyWith(translation: newTranslation);
+      state.transformState = t.copyWith(
+        scale: effectiveScale,
+        translation: newTranslation,
+      );
     });
   }
 

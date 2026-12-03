@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:xml/xml.dart';
 import 'package:collection/collection.dart';
 import '../models/map_anchor.dart';
+import 'file_logger.dart';
 
 class LocusImportResult {
   final String photoPath;
@@ -74,6 +75,7 @@ class LocusCalibrationService {
       
       return LocusImportResult(photoPath: photoPath, anchors: anchors);
     } catch (e) {
+      FileLogger.writeLog('ERROR [LocusCalibrationService.loadCalibration]: $e');
       return null;
     }
   }

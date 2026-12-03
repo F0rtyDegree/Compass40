@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import '../utils/geo_utils.dart';
 import '../utils/gpx_parser.dart';
+import 'file_logger.dart';
 import 'navigation_method_service.dart';
 
 class BRouterRouteResult {
@@ -66,15 +67,16 @@ class BRouterService {
         final cleanError = trimmed
             .replaceFirst(RegExp(r'^Error:\s*', caseSensitive: false), '')
             .trim();
-        return BRouterResponse.failure(
-          cleanError.isNotEmpty
-              ? cleanError
-              : 'Не удалось построить маршрут в BRouter',
-        );
+        final msg = cleanError.isNotEmpty
+            ? cleanError
+            : 'Не удалось построить маршрут в BRouter';
+        FileLogger.writeLog('ERROR [BRouterService]: $msg');
+        return BRouterResponse.failure(msg);
       }
 
       final points = parseTrackFromGpx(responseString);
       if (points.length < 2) {
+        FileLogger.writeLog('ERROR [BRouterService]: BRouter вернул пустой трек');
         return const BRouterResponse.failure('BRouter вернул пустой трек');
       }
 
@@ -94,7 +96,8 @@ class BRouterService {
           distanceMeters: totalDistance,
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      FileLogger.writeLog('ERROR [BRouterService.getRoute]: $e\n$stack');
       return BRouterResponse.failure('Ошибка BRouter: $e');
     }
   }

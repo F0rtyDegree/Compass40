@@ -1,5 +1,6 @@
 // ignore_for_file: avoid_print
 
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'app/my_app.dart';
 import 'theme_provider.dart';
 import 'services/background_tracker.dart';
+import 'services/file_logger.dart';
 
 import 'package:flutter/services.dart';
 import 'package:compass40/controllers/announcer_controller.dart';
@@ -92,6 +94,16 @@ Future<void> _createNotificationChannel() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    FileLogger.writeLog(
+      'ERROR [FlutterError]: ${details.exceptionAsString()}\n${details.stack}',
+    );
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    FileLogger.writeLog('ERROR [PlatformDispatcher]: $error\n$stack');
+    return false;
+  };
   print('🎥 Compass40 START');
 
   // Создаём канал уведомлений ДО запуска сервиса

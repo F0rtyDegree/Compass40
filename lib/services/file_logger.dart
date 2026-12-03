@@ -1,14 +1,23 @@
 // ignore_for_file: avoid_print
 
 import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_constants.dart';
 
 class FileLogger {
   static bool _initialized = false;
+  static bool enabled = AppConstants.fileLoggingEnabledDefault;
+
+  static Future<void> reloadSetting() async {
+    final prefs = await SharedPreferences.getInstance();
+    enabled = prefs.getBool(AppConstants.prefFileLoggingEnabled) ??
+        AppConstants.fileLoggingEnabledDefault;
+  }
 
   /// Инициализировать лог-файл: удалить старый и создать новый.
   /// Вызывать один раз при запуске приложения.
   static Future<void> init() async {
+    await reloadSetting();
     if (_initialized) return;
     try {
       Directory? downloadsDir;
@@ -43,6 +52,7 @@ class FileLogger {
   /// Записать сообщение в лог-файл. Синхронно.
   /// Файл должен быть предварительно инициализирован через [init].
   static void writeLog(String message) {
+    if (!enabled) return;
     try {
       Directory? downloadsDir;
       if (Platform.isAndroid) {

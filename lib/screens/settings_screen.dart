@@ -10,6 +10,7 @@
   import '../controllers/home_state.dart';
   import '../services/brouter_service.dart';
   import '../services/compass_service.dart';
+  import '../services/file_logger.dart';
   import '../services/navigation_method_service.dart';
 
   class SettingsScreen extends StatefulWidget {
@@ -32,6 +33,9 @@
     final _offRouteDeviationController = TextEditingController();
     final _offRouteRerouteTimeoutController = TextEditingController();
     final _followBadgeCycleController = TextEditingController();
+    final _autoZoomStartYController = TextEditingController();
+    final _autoZoomMinDistanceController = TextEditingController();
+    bool _autoZoomEnabled = AppConstants.autoZoomEnabledDefault;
     int _loadedTrackColor = AppConstants.loadedTrackColorDefault;
     int _trackLineStyle = AppConstants.trackLineStyleDefault;
     int _trackColor = AppConstants.trackColorDefault;
@@ -48,6 +52,7 @@
     CompassMode _compassMode = CompassMode.magnetic;
     bool _announceTargetEnabled = true;
     bool _announceScreenOffEnabled = false;
+    bool _fileLoggingEnabled = AppConstants.fileLoggingEnabledDefault;
 
 
     @override
@@ -132,6 +137,18 @@
                   AppConstants.followBadgeCycleDefaultSec)
               .toString();
 
+      _autoZoomEnabled = prefs.getBool(AppConstants.prefAutoZoomEnabled) ??
+          AppConstants.autoZoomEnabledDefault;
+      _autoZoomStartYController.text =
+          (prefs.getInt(AppConstants.prefAutoZoomStartY) ??
+                  AppConstants.autoZoomStartYDefault)
+              .toString();
+      _autoZoomMinDistanceController.text =
+          (prefs.getDouble(AppConstants.prefAutoZoomMinDistanceMeters) ??
+                  AppConstants.autoZoomMinDistanceDefaultMeters)
+              .round()
+              .toString();
+
       _compassSmoothness =
           (prefs.getInt(AppConstants.prefCompassSmoothness) ??
                   AppConstants.compassSmoothnessDefault)
@@ -147,6 +164,9 @@
           prefs.getBool(AppConstants.prefAnnounceTargetEnabled) ?? true;
       _announceScreenOffEnabled =
           prefs.getBool(AppConstants.prefAnnounceScreenOffEnabled) ?? false;
+      _fileLoggingEnabled =
+          prefs.getBool(AppConstants.prefFileLoggingEnabled) ??
+              AppConstants.fileLoggingEnabledDefault;
     }
 
     Future<void> _saveSettings() async {
@@ -237,10 +257,28 @@
         cycleSec < 1 ? 1 : cycleSec,
       );
 
+      await prefs.setBool(AppConstants.prefAutoZoomEnabled, _autoZoomEnabled);
+      final rawStartY = int.tryParse(_autoZoomStartYController.text) ??
+          AppConstants.autoZoomStartYDefault;
+      await prefs.setInt(
+        AppConstants.prefAutoZoomStartY,
+        rawStartY < 0 ? 0 : rawStartY,
+      );
+      final minDist = double.tryParse(_autoZoomMinDistanceController.text);
+      await prefs.setDouble(
+        AppConstants.prefAutoZoomMinDistanceMeters,
+        (minDist != null && minDist >= 0)
+            ? minDist
+            : AppConstants.autoZoomMinDistanceDefaultMeters,
+      );
+
       await prefs.setBool(
           AppConstants.prefAnnounceTargetEnabled, _announceTargetEnabled);
       await prefs.setBool(
           AppConstants.prefAnnounceScreenOffEnabled, _announceScreenOffEnabled);
+      await prefs.setBool(
+          AppConstants.prefFileLoggingEnabled, _fileLoggingEnabled);
+      FileLogger.enabled = _fileLoggingEnabled;
     }
 
     Future<void> _pickTrackColor(BuildContext context) async {
@@ -398,16 +436,48 @@
       });
     }
 
+    void _openSettingsHelpSection(String section) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => HelpViewerScreen(
+            helpFilePath: 'assets/help/settings_help.md',
+            targetSection: section,
+          ),
+        ),
+      );
+    }
+
+    Widget _buildHelpIcon(String section) {
+      return InkWell(
+        onTap: () => _openSettingsHelpSection(section),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(4.0),
+          child: Icon(
+            Icons.info_outline,
+            size: 18,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      );
+    }
+
     Widget _buildTextFieldRow(
       String label,
       TextEditingController controller,
       String hint, {
       bool isInt = true,
       String? suffix,
+      String? helpSection,
     }) {
       return Row(
         children: [
           Text(label, style: Theme.of(context).textTheme.titleMedium),
+          if (helpSection != null) ...[
+            const SizedBox(width: 4),
+            _buildHelpIcon(helpSection),
+          ],
           const SizedBox(width: 16),
           Expanded(
             child: TextField(
@@ -443,6 +513,8 @@
       _offRouteDeviationController.dispose();
       _offRouteRerouteTimeoutController.dispose();
       _followBadgeCycleController.dispose();
+      _autoZoomStartYController.dispose();
+      _autoZoomMinDistanceController.dispose();
       super.dispose();
     }
 
@@ -497,15 +569,28 @@
                       // === Интерфейс ===
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8.0),
-                        child: Text('Интерфейс',
-                            style: Theme.of(context).textTheme.titleLarge),
+                        child: Row(
+                          children: [
+                            Text('Интерфейс',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(width: 6),
+                            _buildHelpIcon('Интерфейс'),
+                          ],
+                        ),
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Тема',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Тема',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildHelpIcon('Тема:'),
+                            ],
                           ),
                           SegmentedButton<ThemeMode>(
                             segments: const [
@@ -537,6 +622,7 @@
                         _uiUpdatePeriodController,
                         '${AppConstants.uiUpdatePeriodDefaultMs}',
                         suffix: 'мс',
+                        helpSection: 'Частота UI',
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -553,6 +639,8 @@
                               ],
                             ),
                           ),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Интервал GPS'),
                           const SizedBox(width: 16),
                           Expanded(
                             child: TextField(
@@ -579,13 +667,21 @@
                       // === Компас ===
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Text('Компас',
-                            style: Theme.of(context).textTheme.titleLarge),
+                        child: Row(
+                          children: [
+                            Text('Компас',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(width: 6),
+                            _buildHelpIcon('Компас'),
+                          ],
+                        ),
                       ),
                       Row(
                         children: [
                           Text('Режим:',
                               style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Режим:'),
                           const Spacer(),
                           PopupMenuButton<CompassMode>(
                             onSelected: (mode) {
@@ -649,6 +745,7 @@
                         '${AppConstants.gpsAveragingSamplesDefault}',
                         isInt: true,
                         suffix: 'шт',
+                        helpSection: 'Сэмплы GPS',
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -657,6 +754,8 @@
                             'Магнитное склонение:',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Магнитное склонение'),
                           const SizedBox(width: 16),
                           Expanded(
                             child: _useManualDeclination
@@ -697,8 +796,16 @@
                         children: [
                           Text('плавная',
                               style: Theme.of(context).textTheme.bodySmall),
-                          Text('Плавность компаса',
-                              style: Theme.of(context).textTheme.titleMedium),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Плавность компаса',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              const SizedBox(width: 4),
+                              _buildHelpIcon('Плавность компаса'),
+                            ],
+                          ),
                           Text('быстрая',
                               style: Theme.of(context).textTheme.bodySmall),
                         ],
@@ -736,19 +843,32 @@
                       // === Карта ===
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Text('Карта',
-                            style: Theme.of(context).textTheme.titleLarge),
+                        child: Row(
+                          children: [
+                            Text('Карта',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(width: 6),
+                            _buildHelpIcon('Карта'),
+                          ],
+                        ),
                       ),
                       _buildTextFieldRow(
                         'Сброс режима вращения:',
                         _rotateModeTimeoutController,
                         '${AppConstants.rotateModeTimeoutDefaultMs}',
                         suffix: 'мс',
+                        helpSection: 'Сброс режима вращения',
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        'Ведение на цель (по умолчанию):',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Row(
+                        children: [
+                          Text(
+                            'Ведение на цель (по умолчанию):',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Ведение на цель'),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       ..._navigationMethods.map((method) {
@@ -827,7 +947,7 @@
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Еще (load)',
+                                'Еще(load)',
                                 style: TextStyle(
                                   fontSize: 16,
                                   color:
@@ -844,6 +964,7 @@
                         _offRouteDeviationController,
                         '${AppConstants.offRouteDeviationDefaultMeters.round()}',
                         suffix: 'м',
+                        helpSection: 'Порог схода с маршрута',
                       ),
                       const SizedBox(height: 10),
                       _buildTextFieldRow(
@@ -851,11 +972,18 @@
                         _offRouteRerouteTimeoutController,
                         '${AppConstants.offRouteRerouteTimeoutDefaultSec}',
                         suffix: 'сек',
+                        helpSection: 'Автопересчёт маршрута',
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        'Плашка в сопровождении:',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Row(
+                        children: [
+                          Text(
+                            'Плашка в сопровождении:',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Плашка в сопровождении'),
+                        ],
                       ),
                       Row(
                         children: [
@@ -907,9 +1035,44 @@
                         '${AppConstants.followBadgeCycleDefaultSec}',
                         suffix: 'сек',
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _autoZoomEnabled,
+                            onChanged: (v) => setState(
+                              () => _autoZoomEnabled = v ?? false,
+                            ),
+                          ),
+                          const Text('Автомасштаб к цели'),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Автомасштаб к цели'),
+                        ],
+                      ),
+                      _buildTextFieldRow(
+                        'Радиус А:',
+                        _autoZoomStartYController,
+                        '${AppConstants.autoZoomStartYDefault}',
+                        suffix: 'px',
+                        helpSection: 'Радиус А',
+                      ),
                       const SizedBox(height: 10),
-                      Text('Активный трек',
-                          style: Theme.of(context).textTheme.titleSmall),
+                      _buildTextFieldRow(
+                        'Радиус Ф:',
+                        _autoZoomMinDistanceController,
+                        '${AppConstants.autoZoomMinDistanceDefaultMeters.round()}',
+                        suffix: 'м',
+                        helpSection: 'Радиус Ф',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Text('Активный трек',
+                              style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Активный трек'),
+                        ],
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -956,8 +1119,14 @@
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Text('Загруженный трек',
-                          style: Theme.of(context).textTheme.titleSmall),
+                      Row(
+                        children: [
+                          Text('Загруженный трек',
+                              style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(width: 4),
+                          _buildHelpIcon('Загруженный трек'),
+                        ],
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1007,9 +1176,16 @@
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Толщина линий:',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Толщина линий:',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildHelpIcon('Толщина линий'),
+                            ],
                           ),
                           Text(
                             '${_mapLineScale.toStringAsFixed(1)}x',
@@ -1031,8 +1207,14 @@
                       // === Озвучка ===
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Text('Озвучка',
-                            style: Theme.of(context).textTheme.titleLarge),
+                        child: Row(
+                          children: [
+                            Text('Озвучка',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(width: 6),
+                            _buildHelpIcon('Озвучка'),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       _buildTextFieldRow(
@@ -1040,6 +1222,7 @@
                         _announcePeriodController,
                         '0',
                         suffix: 'сек',
+                        helpSection: 'Период',
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -1064,6 +1247,30 @@
                             onChanged: (v) => setState(() => _announceScreenOffEnabled = v ?? false),
                           ),
                           const Text('Дистанция с момента выкл. экрана'),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Запись лога в файл',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildHelpIcon('Запись лога в файл'),
+                            ],
+                          ),
+                          Switch(
+                            value: _fileLoggingEnabled,
+                            onChanged: (v) => setState(
+                              () => _fileLoggingEnabled = v,
+                            ),
+                          ),
                         ],
                       ),
                     ],

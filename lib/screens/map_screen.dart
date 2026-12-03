@@ -208,6 +208,7 @@ class _MapScreenState extends State<MapScreen> {
                   await _logic.trackManager.loadLoadedTrackLineStyle();
                   await _logic.trackManager.loadMapLineScale();
                   await _logic.followController.loadRotateModeTimeout();
+                  await _logic.followController.loadAutoZoomSettings();
                   await _logic.loadRoutingSettings();
                   await _loadFollowBadgeConfig();
                   await widget.onSettingsChanged?.call();

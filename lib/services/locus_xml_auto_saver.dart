@@ -3,6 +3,7 @@
 import 'dart:io';
 import '../models/map_project.dart';
 import '../utils/app_constants.dart';
+import 'file_logger.dart';
 import 'locus_calibration_service.dart';
 
 class LocusXmlAutoSaver {
@@ -31,9 +32,11 @@ class LocusXmlAutoSaver {
         );
         return; // Успешно сохранили — выходим.
       } catch (e) {
-        print('Попытка сохранения XML в $xmlPath не удалась: $e');
+        FileLogger.writeLog('WARN [LocusXmlAutoSaver]: failed $xmlPath: $e');
       }
     }
-    print('Не удалось сохранить XML ни в одну из директорий');
+    FileLogger.writeLog(
+      'ERROR [LocusXmlAutoSaver]: Не удалось сохранить XML ни в одну из директорий',
+    );
   }
 }

@@ -18,6 +18,7 @@ import '../services/map_storage_service.dart';
 import '../services/gps_compass_service.dart';
 import '../services/brouter_service.dart';
 import '../services/navigation_method_service.dart';
+import '../services/file_logger.dart';
 import '../services/locus_calibration_service.dart';
 import '../services/locus_xml_auto_saver.dart';
 import 'map_screen_state.dart';
@@ -203,6 +204,7 @@ class MapScreenLogic {
       recalculateTargetsAfterNewAnchor();
     };
     await followController.loadRotateModeTimeout();
+    await followController.loadAutoZoomSettings();
     await loadRoutingSettings();
     await trackManager.loadLoadedTrackColor();
     await trackManager.loadTrackLineStyle();
@@ -472,7 +474,8 @@ class MapScreenLogic {
 
       // Сохраняем актуальный XML для внутренней копии.
       await LocusXmlAutoSaver.save(project);
-    } catch (e) {
+    } catch (e, stack) {
+      FileLogger.writeLog('ERROR [MapScreenLogic.pickLocusXml]: $e\n$stack');
       showSnackBar('Ошибка загрузки привязки: $e');
     }
   }
@@ -526,7 +529,8 @@ class MapScreenLogic {
 
       _calibrationService.updateAnchors([]);
       await _loadImageSize();
-    } catch (e) {
+    } catch (e, stack) {
+      FileLogger.writeLog('ERROR [MapScreenLogic.pickImage]: $e\n$stack');
       showSnackBar('Не удалось загрузить изображение');
     }
   }
@@ -1526,7 +1530,11 @@ class MapScreenLogic {
   // --------------------------------------------------------
 
   void enableFollowMode() {
-    followController.enableFollowMode();
+    final gps = _lastGpsData ?? gpsDataNotifier.value;
+    followController.enableFollowMode(
+      userLat: gps.latitude,
+      userLon: gps.longitude,
+    );
   }
 
   void disableFollowMode() {
@@ -1534,7 +1542,11 @@ class MapScreenLogic {
   }
 
   void toggleFollowMode() {
-    followController.toggleFollowMode();
+    final gps = _lastGpsData ?? gpsDataNotifier.value;
+    followController.toggleFollowMode(
+      userLat: gps.latitude,
+      userLon: gps.longitude,
+    );
   }
 
   void enableRotateMode() {
@@ -1606,6 +1618,10 @@ class MapScreenLogic {
     trackManager.appendActiveTrackPointIfRecording(gpsData);
     if (state.followMode) {
       followController.centerMapOnUser();
+      followController.applyAutoZoomToTarget(
+        userLat: gpsData.latitude!,
+        userLon: gpsData.longitude!,
+      );
     }
   }
 

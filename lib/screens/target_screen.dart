@@ -94,10 +94,24 @@ class _TargetScreenState extends State<TargetScreen> {
             children: [
               TextFormField(
                 controller: _distanceController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Дистанция (метры)',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   hintText: '0 (по умолчанию)',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.info_outline, size: 20),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HelpViewerScreen(
+                            helpFilePath: 'assets/help/target_help.md',
+                            targetSection: 'Дистанция',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -116,10 +130,24 @@ class _TargetScreenState extends State<TargetScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _azimuthController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Азимут (градусы)',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   hintText: 'Введите значение в градусах',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.info_outline, size: 20),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HelpViewerScreen(
+                            helpFilePath: 'assets/help/target_help.md',
+                            targetSection: 'Азимут',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -142,10 +170,24 @@ class _TargetScreenState extends State<TargetScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _coordsController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Координаты (опционально)',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         hintText: 'широта,долгота',
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.info_outline, size: 20),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const HelpViewerScreen(
+                                  helpFilePath: 'assets/help/target_help.md',
+                                  targetSection: 'Координаты',
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,

@@ -48,7 +48,18 @@ class AppConstants {
   static const String prefFollowBadgeCycleSec = 'followBadgeCycleSec';
   static const int followBadgeCycleDefaultSec = 3;
 
+  static const String prefAutoZoomEnabled = 'autoZoomEnabled';
+  static const String prefAutoZoomStartY = 'autoZoomStartY';
+  static const String prefAutoZoomMinDistanceMeters = 'autoZoomMinDistanceMeters';
+  static const bool autoZoomEnabledDefault = true;
+  static const int autoZoomStartYDefault = 150;
+  static const double autoZoomMinDistanceDefaultMeters = 50.0;
+
+  static const String prefFileLoggingEnabled = 'fileLoggingEnabled';
+  static const bool fileLoggingEnabledDefault = true;
+
   static const String navMethodAzimuth = 'azimuth';
+
   static const String navMethodDefault = navMethodAzimuth;
   static const List<String> brouterProfilesDirs = [
     '/storage/emulated/0/Android/media/btools.routingapp/brouter/profiles2',

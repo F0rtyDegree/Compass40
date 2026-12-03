@@ -125,6 +125,7 @@ class HomeLogic {
   }
 
   Future<void> reloadSettings() async {
+    await FileLogger.reloadSetting();
     await _loadAllSettings();
     await _applyCompassMode(state.compassMode);
     final settings = await sensorService.loadSettings();
@@ -206,10 +207,10 @@ Future<void> setCompassMode(CompassMode mode) async {
         }
       },
       onError: (error) {
-        print('GPS error in HomeLogic: $error');
+        FileLogger.writeLog('ERROR [HomeLogic.gpsStream]: $error');
       },
       onDone: () {
-        print('GPS stream closed in HomeLogic');
+        FileLogger.writeLog('WARN [HomeLogic.gpsStream]: stream closed');
       },
     );
   }
