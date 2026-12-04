@@ -266,7 +266,7 @@ class _MapScreenState extends State<MapScreen> {
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              onPressed: () => _logic.pickLocusXml(),
+              onPressed: () => _logic.pickLocusXml(context),
               icon: const Icon(Icons.settings_backup_restore),
               label: const Text('Выбрать карту (XML)'),
             ),
@@ -807,8 +807,8 @@ class _MapScreenState extends State<MapScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               await _logic.closeMap();
-              if (!mounted) return;
-              await _logic.pickLocusXml();
+              if (!context.mounted) return;
+              await _logic.pickLocusXml(context);
               _updateStatusText();
             },
             child: const Text('Выбрать карту (XML)'),

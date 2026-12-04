@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gps_info/gps_info.dart';
-import 'package:file_picker/file_picker.dart';
 import '../models/map_anchor.dart';
 import '../models/map_project.dart';
 import '../models/map_target.dart';
@@ -421,11 +420,24 @@ class MapScreenLogic {
   // Выбор фото
   // --------------------------------------------------------
 
-  Future<void> pickLocusXml() async {
+  Future<void> pickLocusXml(BuildContext context) async {
     try {
-      final result = await FilePicker.pickFiles(type: FileType.any);
-      if (result == null || result.files.isEmpty) return;
-      final xmlPath = result.files.single.path;
+      final rootDir = Directory('/storage/emulated/0');
+      if (!await rootDir.exists()) {
+        showSnackBar('Нет доступа к хранилищу');
+        return;
+      }
+
+      if (!context.mounted) return;
+
+      final String? xmlPath = await FilesystemPicker.open(
+        title: 'Выберите файл привязки (.xml)',
+        context: context,
+        rootDirectory: rootDir,
+        fsType: FilesystemType.file,
+        allowedExtensions: ['.xml'],
+        fileTileSelectMode: FileTileSelectMode.wholeTile,
+      );
       if (xmlPath == null) return;
 
       final locusResult =

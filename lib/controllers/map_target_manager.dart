@@ -38,6 +38,17 @@ class MapTargetManager {
     final crosshair = state.crosshairImagePoint;
     if (crosshair == null) return;
 
+    final active = state.activeTarget;
+    if (methodId == null && active != null && state.transformState.scale > 0) {
+      final activePoint = Offset(active.imageX, active.imageY);
+      final screenDist =
+          (activePoint - crosshair).distance * state.transformState.scale;
+      if (screenDist <= 15.0) {
+        await stopNavigation(notifyHome: true);
+        return;
+      }
+    }
+
     final geo = calibrationService.imagePointToGeoFromCurrent(crosshair);
     if (geo == null) {
       showSnackBar('Сначала привяжите карту');
