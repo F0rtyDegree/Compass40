@@ -2,23 +2,28 @@ import 'package:flutter/material.dart';
 
 class MapActionButtons extends StatelessWidget {
   final VoidCallback onHereNowPressed;
+  final VoidCallback? onHereDoublePressed;
   final VoidCallback onHereFromClipboard;
   final VoidCallback? onTargetPressed;
   final VoidCallback? onTargetLongPressed;
   final bool hasActiveTarget;
   final bool targetEnabled;
   final bool hereEnabled;
+  final double buttonOpacity;
 
   const MapActionButtons({
     super.key,
     required this.onHereNowPressed,
+    this.onHereDoublePressed,
     required this.onHereFromClipboard,
     this.onTargetPressed,
     this.onTargetLongPressed,
     this.hasActiveTarget = false,
     this.targetEnabled = false,
     this.hereEnabled = true,
+    this.buttonOpacity = 0.3,
   });
+
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +45,10 @@ class MapActionButtons extends StatelessWidget {
           icon: Icons.my_location,
           color: Theme.of(context).colorScheme.primary,
           onTap: onHereNowPressed,
+          onDoubleTap: onHereDoublePressed,
           onLongPress: onHereFromClipboard,
           enabled: hereEnabled,
+          doubleTapEnabled: true,
           longPressEnabled: true,
         ),
       ],
@@ -53,20 +60,23 @@ class MapActionButtons extends StatelessWidget {
     required IconData icon,
     required Color color,
     VoidCallback? onTap,
+    VoidCallback? onDoubleTap,
     VoidCallback? onLongPress,
     bool enabled = true,
+    bool doubleTapEnabled = false,
     bool longPressEnabled = true,
   }) {
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: GestureDetector(
         onTap: enabled ? onTap : null,
+        onDoubleTap: doubleTapEnabled ? onDoubleTap : null,
         onLongPress: longPressEnabled ? onLongPress : null,
         child: Container(
           width: 75,
           height: 75,
           decoration: BoxDecoration(
-            color: color.withAlpha(80),
+            color: color.withValues(alpha: buttonOpacity),
             borderRadius: BorderRadius.circular(12),
             boxShadow: enabled
                 ? [

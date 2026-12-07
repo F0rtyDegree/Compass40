@@ -7,6 +7,7 @@ class MapZoomButtons extends StatelessWidget {
   final VoidCallback onToggleRotateMode;
   final VoidCallback onResetRotation;
   final bool visible;
+  final double buttonOpacity;
 
   const MapZoomButtons({
     super.key,
@@ -16,6 +17,7 @@ class MapZoomButtons extends StatelessWidget {
     required this.onToggleRotateMode,
     required this.onResetRotation,
     this.visible = true,
+    this.buttonOpacity = 0.3,
   });
 
   @override
@@ -45,7 +47,9 @@ class MapZoomButtons extends StatelessWidget {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: Colors.black.withAlpha(rotateMode ? 180 : 60),
+          color: Colors.black.withValues(
+            alpha: rotateMode ? (buttonOpacity + 0.4).clamp(0.0, 1.0) : buttonOpacity,
+          ),
           shape: BoxShape.circle,
           border: rotateMode
               ? Border.all(color: Colors.orange, width: 2)
@@ -74,7 +78,7 @@ class MapZoomButtons extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: Colors.black.withAlpha(60),
+            color: Colors.black.withValues(alpha: buttonOpacity),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: Colors.white.withAlpha(230), size: 28),

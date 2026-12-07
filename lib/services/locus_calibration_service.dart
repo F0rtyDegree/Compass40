@@ -35,7 +35,7 @@ class LocusCalibrationService {
     });
 
     final file = File(outputPath);
-    await file.writeAsString(builder.buildDocument().toXmlString(pretty: true));
+    await file.writeAsString(builder.buildDocument().toXmlString(pretty: false));
   }
 
   /// Загружает привязку из файла Locus XML.

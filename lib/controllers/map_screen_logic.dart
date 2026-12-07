@@ -150,6 +150,7 @@ class MapScreenLogic {
       onAnchorAdded: onAnchorAdded,
       onSetWaypoint: onSetWaypoint,
       onStartPhotoSever: () => photoSeverController.start(),
+      onCenterOnImagePoint: centerMapOnImagePoint,
     );
     targetManager = MapTargetManager(
       state: state,
@@ -214,6 +215,7 @@ class MapScreenLogic {
     magneticDeclinationNotifier.addListener(_onMagneticDeclinationChanged);
     await _loadLastProject();
     await trackManager.loadActiveTrackFromCsv();
+    await trackManager.loadWaypointsFromCsv();
     anchorManager.cachedGpxPoints = state.project?.cachedGpxPoints;
     gpsDataNotifier.addListener(_onGpsDataChanged);
     _lastGpsData = gpsDataNotifier.value;
@@ -422,10 +424,20 @@ class MapScreenLogic {
 
   Future<void> pickLocusXml(BuildContext context) async {
     try {
-      final rootDir = Directory('/storage/emulated/0');
-      if (!await rootDir.exists()) {
+      final defaultRoot = Directory('/storage/emulated/0');
+      if (!await defaultRoot.exists()) {
         showSnackBar('Нет доступа к хранилищу');
         return;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final savedDirPath = prefs.getString(AppConstants.prefLastXmlDirectory);
+      Directory startDir = defaultRoot;
+      if (savedDirPath != null && savedDirPath.isNotEmpty) {
+        final candidate = Directory(savedDirPath);
+        if (await candidate.exists()) {
+          startDir = candidate;
+        }
       }
 
       if (!context.mounted) return;
@@ -433,12 +445,15 @@ class MapScreenLogic {
       final String? xmlPath = await FilesystemPicker.open(
         title: 'Выберите файл привязки (.xml)',
         context: context,
-        rootDirectory: rootDir,
+        rootDirectory: startDir,
         fsType: FilesystemType.file,
         allowedExtensions: ['.xml'],
         fileTileSelectMode: FileTileSelectMode.wholeTile,
       );
       if (xmlPath == null) return;
+
+      final xmlDirPath = File(xmlPath).parent.path;
+      await prefs.setString(AppConstants.prefLastXmlDirectory, xmlDirPath);
 
       final locusResult =
           await LocusCalibrationService.loadCalibration(xmlPath);
@@ -447,14 +462,20 @@ class MapScreenLogic {
         return;
       }
 
-      final imageFile = File(locusResult.photoPath);
+      final rawPhotoPath = locusResult.photoPath;
+      String resolvedPhotoPath = rawPhotoPath;
+      if (!rawPhotoPath.startsWith('/')) {
+        resolvedPhotoPath = '$xmlDirPath/$rawPhotoPath';
+      }
+
+      final imageFile = File(resolvedPhotoPath);
       if (!await imageFile.exists()) {
-        showSnackBar('Файл карты не найден по пути: ${locusResult.photoPath}');
+        showSnackBar('Файл карты не найден по пути: $resolvedPhotoPath');
         return;
       }
 
       final savedPath =
-          await storageService.saveImageToAppStorage(locusResult.photoPath);
+          await storageService.saveImageToAppStorage(resolvedPhotoPath);
 
       final projectId = DateTime.now().millisecondsSinceEpoch.toString();
       final project = MapProject(
@@ -462,7 +483,7 @@ class MapScreenLogic {
         imagePath: savedPath,
         anchors: locusResult.anchors,
         targets: [],
-        originalImagePath: locusResult.photoPath,
+        originalImagePath: resolvedPhotoPath,
       );
 
       await storageService.saveProject(project);
@@ -483,6 +504,7 @@ class MapScreenLogic {
       _recalculateWorkingPairAndRotation();
       _recalculateCanPlaceTarget();
       await trackManager.loadActiveTrackFromCsv();
+      await trackManager.loadWaypointsFromCsv();
 
       // Сохраняем актуальный XML для внутренней копии.
       await LocusXmlAutoSaver.save(project);
@@ -585,6 +607,8 @@ class MapScreenLogic {
       state.pendingAnchor = null;
       state.trackImagePoints = [];
       state.trackVersion++;
+      state.waypointImagePoints = [];
+      state.waypointsVersion++;
       state.loadedTrackGpsPoints = [];
       state.loadedTrackImagePoints = [];
       state.loadedTrackVersion++;
@@ -678,6 +702,7 @@ class MapScreenLogic {
   }
 
   void zoomIn() {
+    followController.pauseAutoZoomUntilRestart();
     followController.keepFollowDuringScale = true;
     final current = state.transformState;
     final newScale = (current.scale * 1.5).clamp(
@@ -689,6 +714,7 @@ class MapScreenLogic {
   }
 
   void zoomOut() {
+    followController.pauseAutoZoomUntilRestart();
     followController.keepFollowDuringScale = true;
     final current = state.transformState;
     final newScale = (current.scale / 1.5).clamp(
@@ -732,6 +758,23 @@ class MapScreenLogic {
   // --------------------------------------------------------
 
   Offset getCrosshairScreenPoint() => state.crosshairScreenPoint;
+
+  /// Центрирует карту на заданной точке изображения (под прицел),
+  /// отключая режим сопровождения.
+  void centerMapOnImagePoint(Offset imagePoint) {
+    if (state.viewportSize == null || state.imageSize == null) return;
+    if (state.followMode) {
+      disableFollowMode();
+    }
+    final crosshairScreen = getCrosshairScreenPoint();
+    final currentScreen = imageToScreen(imagePoint);
+    final delta = crosshairScreen - currentScreen;
+    updateTransform(
+      state.transformState.copyWith(
+        translation: state.transformState.translation + delta,
+      ),
+    );
+  }
 
   Future<void> copyCrosshairCoordinatesToClipboard() async {
     if (state.crosshairImagePoint == null) return;
@@ -1320,8 +1363,9 @@ class MapScreenLogic {
       state.activeTarget = newActiveTarget;
     });
 
-    // Пересчитываем пиксели трека и маршрута под новую привязку.
+    // Пересчитываем пиксели трека, КП и маршрута под новую привязку.
     await trackManager.reloadActiveTrackImagePoints();
+    await trackManager.loadWaypointsFromCsv();
     trackManager.recalculateLoadedTrackImagePoints();
     _recalculateRouteImagePoints();
 
@@ -1362,6 +1406,7 @@ class MapScreenLogic {
   }
 
   Future<void> updateRouteForActiveTarget({bool syncDefaultFromSettings = false}) async {
+    followController.resumeAutoZoom();
     final active = state.activeTarget;
     if (active == null || active.latitude == null || active.longitude == null) {
       clearRoute();

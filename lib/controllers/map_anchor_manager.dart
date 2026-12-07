@@ -33,6 +33,7 @@ class MapAnchorManager {
   final void Function({bool enableFollow}) onAnchorsChanged;
   final Future<void> Function({bool restartNavigation}) onRecalculateTargets;
   final Offset Function(Offset screenPoint) screenToImage;
+  final void Function(Offset imagePoint)? onCenterOnImagePoint;
 
   MapAnchorManager({
     required this.calibrationService,
@@ -43,6 +44,7 @@ class MapAnchorManager {
     required this.onAnchorsChanged,
     required this.onRecalculateTargets,
     required this.screenToImage,
+    this.onCenterOnImagePoint,
     this.onAnchorAdded,
     this.onStartPhotoSever,
     this.onSetWaypoint,
@@ -172,7 +174,137 @@ class MapAnchorManager {
             },
             child: const Text('Отметить КП'),
           ),
+          if ((state.project?.anchors.isNotEmpty ?? false))
+            SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                showAnchorsListDialog(context);
+              },
+              child: Text(
+                'Список якорей (${state.project!.anchors.length})',
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  /// Показывает список всех якорей (от новых к старым) с невязкой, статусом,
+  /// переходом к якорю на карте и быстрым удалением по крестику.
+  void showAnchorsListDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final anchors = state.project?.anchors ?? [];
+          final activeIds = calibrationService.activeAnchorIds ?? {};
+
+          return AlertDialog(
+            title: Text('Якоря (${anchors.length})'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: anchors.isEmpty
+                  ? const Text('Список якорей пуст')
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: anchors.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, revIdx) {
+                        final idx = anchors.length - 1 - revIdx;
+                        final anchor = anchors[idx];
+                        final indexFromEnd = revIdx + 1;
+                        final isActive = activeIds.contains(anchor.id);
+                        final err =
+                            calibrationService.getAnchorErrorMeters(anchor);
+                        final isHighError = err != null && err > 20.0;
+
+                        final timeStr =
+                            anchor.createdAt.millisecondsSinceEpoch == 0
+                                ? 'импорт'
+                                : '${anchor.createdAt.hour.toString().padLeft(2, '0')}:'
+                                    '${anchor.createdAt.minute.toString().padLeft(2, '0')}:'
+                                    '${anchor.createdAt.second.toString().padLeft(2, '0')}';
+
+                        final errText = err != null
+                            ? 'ошибка: ${err.round()} м'
+                            : 'ошибка: ---';
+
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pop(dialogCtx);
+                            onCenterOnImagePoint?.call(
+                              Offset(anchor.imageX, anchor.imageY),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6.0),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: isActive
+                                        ? Colors.green
+                                        : Colors.purple,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '#$indexFromEnd ($timeStr) — $errText',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: isHighError
+                                              ? Colors.redAccent
+                                              : null,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${anchor.latitude.toStringAsFixed(6)}, ${anchor.longitude.toStringAsFixed(6)}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.close,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Удалить якорь',
+                                  onPressed: () async {
+                                    await deleteAnchorAndUpdate(anchor.id);
+                                    if (dialogCtx.mounted) {
+                                      setDialogState(() {});
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Закрыть'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

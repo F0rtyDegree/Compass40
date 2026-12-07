@@ -19,6 +19,8 @@ class MapOverlayPainter extends CustomPainter {
   final Set<String> activeAnchorIds;
   final List<Offset> trackImagePoints;
   final int trackVersion;
+  final List<(int number, Offset imagePoint)> waypointImagePoints;
+  final int waypointsVersion;
 
   final Offset? currentUserImagePoint;
   final Offset? activeTargetImagePoint;
@@ -69,6 +71,8 @@ class MapOverlayPainter extends CustomPainter {
     this.activeAnchorIds = const {},
     this.trackImagePoints = const [],
     this.trackVersion = 0,
+    this.waypointImagePoints = const [],
+    this.waypointsVersion = 0,
     this.currentUserImagePoint,
     this.activeTargetImagePoint,
     this.previewDistanceMeters,
@@ -96,6 +100,7 @@ class MapOverlayPainter extends CustomPainter {
     _drawDistanceCircles(canvas);
     _drawLoadedTrack(canvas);
     _drawTrack(canvas);
+    _drawWaypoints(canvas);
 
     for (final anchor in anchors) {
       final screen = imageToScreen(Offset(anchor.imageX, anchor.imageY));
@@ -210,6 +215,82 @@ class MapOverlayPainter extends CustomPainter {
     canvas.drawPath(path, linePaint);
   }
 
+  /// Рисует взятые КП текущей сессии: оранжевый круг с галочкой и номером.
+  void _drawWaypoints(Canvas canvas) {
+    if (waypointImagePoints.isEmpty) return;
+
+    final borderPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5;
+
+    final fillPaint = Paint()
+      ..color = Colors.orange.withAlpha(60)
+      ..style = PaintingStyle.fill;
+
+    final circlePaint = Paint()
+      ..color = Colors.orange.shade800
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+
+    final checkWhitePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final checkPaint = Paint()
+      ..color = Colors.orange.shade900
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    for (final (number, imgPt) in waypointImagePoints) {
+      final screen = imageToScreen(imgPt);
+      if (screen.dx < -40 ||
+          screen.dx > viewportSize.width + 40 ||
+          screen.dy < -40 ||
+          screen.dy > viewportSize.height + 40) {
+        continue;
+      }
+
+      const radius = 11.0;
+      canvas.drawCircle(screen, radius, fillPaint);
+      canvas.drawCircle(screen, radius, borderPaint);
+      canvas.drawCircle(screen, radius, circlePaint);
+
+      final checkPath = Path()
+        ..moveTo(screen.dx - 5.0, screen.dy + 0.5)
+        ..lineTo(screen.dx - 1.5, screen.dy + 4.5)
+        ..lineTo(screen.dx + 5.5, screen.dy - 4.0);
+      canvas.drawPath(checkPath, checkWhitePaint);
+      canvas.drawPath(checkPath, checkPaint);
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: 'КП$number',
+          style: TextStyle(
+            color: Colors.orange.shade900,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            shadows: const [
+              Shadow(color: Colors.white, blurRadius: 4),
+              Shadow(color: Colors.white, blurRadius: 2),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      tp.paint(
+        canvas,
+        Offset(screen.dx + radius + 4, screen.dy - tp.height / 2),
+      );
+    }
+  }
+
   /// Рисует трек без обрезки по viewport: все сегменты передаются
   /// в canvas.drawLine, Flutter сам отсекает невидимое при рендере.
   /// На больших треках (10k+ точек) это тратит немного CPU, но не
@@ -222,7 +303,21 @@ class MapOverlayPainter extends CustomPainter {
     final center = crosshairScreenPoint;
     if (mpp == null || mpp <= 0 || center == null) return;
 
-    const radiiMeters = [100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0];
+    const radiiMeters = [
+      1.0,
+      2.0,
+      5.0,
+      10.0,
+      20.0,
+      50.0,
+      100.0,
+      200.0,
+      500.0,
+      1000.0,
+      2000.0,
+      5000.0,
+      10000.0,
+    ];
     final maxVisible =
         math.max(viewportSize.width, viewportSize.height) * 0.7;
 
@@ -880,6 +975,7 @@ class MapOverlayPainter extends CustomPainter {
     if (!listEquals(oldDelegate.anchors, anchors)) return true;
     if (!listEquals(oldDelegate.targets, targets)) return true;
     if (oldDelegate.trackVersion != trackVersion) return true;
+    if (oldDelegate.waypointsVersion != waypointsVersion) return true;
     if (oldDelegate.loadedTrackVersion != loadedTrackVersion) return true;
     if (oldDelegate.routeVersion != routeVersion) return true;
     if (oldDelegate.routeDistanceMeters != routeDistanceMeters) return true;

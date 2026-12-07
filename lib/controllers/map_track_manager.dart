@@ -56,6 +56,38 @@ class MapTrackManager {
     });
   }
 
+  /// Читает отмеченные КП текущей сессии из CSV и пересчитывает в пиксели карты.
+  Future<void> loadWaypointsFromCsv() async {
+    if (calibrationService.usedAnchorCount == 0) {
+      setState(() {
+        state.waypointImagePoints = [];
+        state.waypointsVersion++;
+      });
+      return;
+    }
+    final waypoints = await TrackRecorder().getWaypoints();
+    if (waypoints.isEmpty) {
+      setState(() {
+        state.waypointImagePoints = [];
+        state.waypointsVersion++;
+      });
+      return;
+    }
+
+    final result = <(int, Offset)>[];
+    for (final (number, _, lat, lon) in waypoints) {
+      final imagePoint = calibrationService.geoToImagePointFromCurrent(lat, lon);
+      if (imagePoint != null) {
+        result.add((number, imagePoint));
+      }
+    }
+
+    setState(() {
+      state.waypointImagePoints = result;
+      state.waypointsVersion++;
+    });
+  }
+
   /// Добавляет точку активного трека из GPS-потока, если идёт запись.
   void appendActiveTrackPointIfRecording(GpsData gps) {
     if (!TrackRecorder().isRecording) return;

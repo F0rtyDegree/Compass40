@@ -85,11 +85,16 @@ class _MapScreenState extends State<MapScreen> {
   String _lastRmseStr = '';
   String _lastWorstInfo = '';
   FollowBadgeConfig _followBadgeConfig = const FollowBadgeConfig();
+  double _mapButtonOpacity = AppConstants.mapButtonOpacityDefault;
 
   Future<void> _loadFollowBadgeConfig() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
+      _mapButtonOpacity =
+          (prefs.getDouble(AppConstants.prefMapButtonOpacity) ??
+                  AppConstants.mapButtonOpacityDefault)
+              .clamp(0.1, 1.0);
       _followBadgeConfig = FollowBadgeConfig(
         showDistance:
             prefs.getBool(AppConstants.prefFollowBadgeShowDistance) ?? true,
@@ -322,6 +327,8 @@ class _MapScreenState extends State<MapScreen> {
                   pendingAnchor: _state.pendingAnchor,
                   trackImagePoints: _state.trackImagePoints,
                   trackVersion: _state.trackVersion,
+                  waypointImagePoints: _state.waypointImagePoints,
+                  waypointsVersion: _state.waypointsVersion,
                   loadedTrackImagePoints: _state.loadedTrackImagePoints,
                   loadedTrackVersion: _state.loadedTrackVersion,
                   loadedTrackColor: _state.loadedTrackColor,
@@ -448,7 +455,6 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
                 ),
-
               // Кнопки масштаба (справа)
               MapZoomButtons(
                 visible: _state.imagePath != null && _state.imageSize != null,
@@ -463,6 +469,7 @@ class _MapScreenState extends State<MapScreen> {
                   }
                 },
                 onResetRotation: _resetRotation,
+                buttonOpacity: _mapButtonOpacity,
               ),
 
               // Кнопки «ЦЕЛЬ» и «Я ЗДЕСЬ» (справа сверху)
@@ -472,6 +479,16 @@ class _MapScreenState extends State<MapScreen> {
                   top: 45, // Чуть ниже индикатора расстояния
                   child: MapActionButtons(
                     onHereNowPressed: _logic.addAnchorFromCurrentGps,
+                    onHereDoublePressed: () async {
+                      await widget.onSetWaypoint?.call();
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('КП отмечен'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
                     onHereFromClipboard: () => _logic.showHereOptions(context),
                     hereEnabled: !_state.followMode,
                     onTargetPressed: _state.canPlaceTarget && !_state.followMode
@@ -480,6 +497,7 @@ class _MapScreenState extends State<MapScreen> {
                     onTargetLongPressed: () => _handleTargetLongPress(context),
                     hasActiveTarget: _state.activeTarget != null,
                     targetEnabled: _state.canPlaceTarget && !_state.followMode,
+                    buttonOpacity: _mapButtonOpacity,
                   ),
                 ),
 
@@ -541,7 +559,7 @@ class _MapScreenState extends State<MapScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Colors.black.withAlpha(60),
+              color: Colors.black.withValues(alpha: _mapButtonOpacity),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: Colors.white.withAlpha(230), size: 28),

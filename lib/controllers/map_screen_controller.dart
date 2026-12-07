@@ -45,6 +45,10 @@ class MapScreenController {
     _logic?.onRecordingStopped();
   }
 
+  Future<void> onWaypointAdded() async {
+    await _logic?.trackManager.loadWaypointsFromCsv();
+  }
+
   void panBy(Offset delta) {
     _logic?.panBy(delta);
   }

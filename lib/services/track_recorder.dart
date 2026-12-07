@@ -146,13 +146,68 @@ class TrackRecorder {
     }
     return points;
   }
-  Future<void> clear() async {
-    if (_csvPath == null) return;
-    final file = File(_csvPath!);
-    if (await file.exists()) {
-      await file.delete();
+  Future<File> _getWaypointsFile() async {
+    final dir = Directory(
+      '${AppConstants.externalDownloadDir}/${AppConstants.compassFolderName}',
+    );
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
     }
-    _csvPath = null;
+    return File('${dir.path}/${AppConstants.waypointsFileName}');
+  }
+
+  /// Записывает отметку КП со сквозным номером в отдельный CSV-файл.
+  /// Возвращает присвоенный сквозной номер КП (1, 2, ...).
+  Future<int> addWaypoint(double lat, double lon, DateTime timestamp) async {
+    final existing = await getWaypoints();
+    final nextNumber = existing.isEmpty
+        ? 1
+        : existing.map((e) => e.$1).reduce((a, b) => a > b ? a : b) + 1;
+
+    final file = await _getWaypointsFile();
+    final time = timestamp.toUtc().toIso8601String();
+    await file.writeAsString(
+      '$nextNumber,$time,$lat,$lon\n',
+      mode: FileMode.append,
+    );
+    return nextNumber;
+  }
+
+  /// Читает все сохранённые КП текущей сессии: (номер, время, широта, долгота).
+  Future<List<(int number, String time, double lat, double lon)>>
+      getWaypoints() async {
+    final file = await _getWaypointsFile();
+    if (!await file.exists()) return [];
+
+    final lines = await file.readAsLines();
+    final points = <(int, String, double, double)>[];
+    for (final line in lines) {
+      if (line.trim().isEmpty) continue;
+      final parts = line.split(',');
+      if (parts.length != 4) continue;
+      final numVal = int.tryParse(parts[0]);
+      final time = parts[1];
+      final lat = double.tryParse(parts[2]);
+      final lon = double.tryParse(parts[3]);
+      if (numVal != null && lat != null && lon != null) {
+        points.add((numVal, time, lat, lon));
+      }
+    }
+    return points;
+  }
+
+  Future<void> clear() async {
+    if (_csvPath != null) {
+      final file = File(_csvPath!);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      _csvPath = null;
+    }
+    final wptFile = await _getWaypointsFile();
+    if (await wptFile.exists()) {
+      await wptFile.delete();
+    }
     _pendingLines.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(AppConstants.prefIsRecordingTrack, false);

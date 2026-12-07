@@ -613,4 +613,12 @@ class MapCalibrationService {
     return '$indexFromEnd-${maxError.round()}';
   }
 
+  /// Возвращает ошибку (невязку) в метрах для указанного якоря относительно
+  /// текущей трансформации, или null, если трансформация не готова.
+  double? getAnchorErrorMeters(MapAnchor anchor) {
+    final t = _currentTransform;
+    if (t == null) return null;
+    final pred = t.imageToGeo(Offset(anchor.imageX, anchor.imageY));
+    return calculateDistance(anchor.latitude, anchor.longitude, pred.dy, pred.dx);
+  }
 }

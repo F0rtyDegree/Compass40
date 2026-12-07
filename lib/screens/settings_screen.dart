@@ -41,6 +41,7 @@
     int _trackColor = AppConstants.trackColorDefault;
     int _loadedTrackLineStyle = AppConstants.loadedTrackLineStyleDefault;
     double _mapLineScale = AppConstants.mapLineScaleDefault;
+    double _mapButtonOpacity = AppConstants.mapButtonOpacityDefault;
     String _defaultNavMethodId = AppConstants.navMethodDefault;
     List<NavigationMethod> _navigationMethods = NavigationMethod.builtInMethods;
     bool _isBRouterInstalled = false;
@@ -107,6 +108,10 @@
           (prefs.getDouble(AppConstants.prefMapLineScale) ??
                   AppConstants.mapLineScaleDefault)
               .clamp(0.5, 2.5);
+      _mapButtonOpacity =
+          (prefs.getDouble(AppConstants.prefMapButtonOpacity) ??
+                  AppConstants.mapButtonOpacityDefault)
+              .clamp(0.1, 1.0);
 
       _isBRouterInstalled = await BRouterService.isInstalled();
       _navigationMethods = await NavigationMethodService.getAllMethods();
@@ -215,6 +220,8 @@
       await prefs.setInt(AppConstants.prefTrackColor, _trackColor);
       await prefs.setInt(AppConstants.prefLoadedTrackLineStyle, _loadedTrackLineStyle);
       await prefs.setDouble(AppConstants.prefMapLineScale, _mapLineScale);
+      await prefs.setDouble(
+          AppConstants.prefMapButtonOpacity, _mapButtonOpacity);
       await NavigationMethodService.setDefaultMethodId(_defaultNavMethodId);
 
       final offRouteDeviation =
@@ -1200,6 +1207,35 @@
                         divisions: 20,
                         label: '${_mapLineScale.toStringAsFixed(1)}x',
                         onChanged: (v) => setState(() => _mapLineScale = v),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Непрозрачность кнопок:',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildHelpIcon('Непрозрачность кнопок'),
+                            ],
+                          ),
+                          Text(
+                            '${(_mapButtonOpacity * 100).round()}%',
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: _mapButtonOpacity,
+                        min: 0.1,
+                        max: 1.0,
+                        divisions: 18,
+                        label: '${(_mapButtonOpacity * 100).round()}%',
+                        onChanged: (v) => setState(() => _mapButtonOpacity = v),
                       ),
                       const SizedBox(height: 8),
                       const Divider(),

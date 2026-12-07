@@ -65,6 +65,10 @@ class MapScreenState {
   List<Offset> trackImagePoints = [];
   int trackVersion = 0;
 
+  /// Отмеченные КП текущей сессии: (номер, пиксель карты).
+  List<(int number, Offset imagePoint)> waypointImagePoints = [];
+  int waypointsVersion = 0;
+
   /// GPS-точки загруженного GPX-трека (dx = долгота, dy = широта).
   /// Используется для пересчёта пикселей при смене привязки.
   List<Offset> loadedTrackGpsPoints = [];

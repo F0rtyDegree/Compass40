@@ -9,6 +9,7 @@ class AppConstants {
 
   static const String logFileName = 'compass_log.txt';
   static const String trackFileName = 'track_points.csv';
+  static const String waypointsFileName = 'track_waypoints.csv';
   static const String mapsFolderName = 'compass40_maps';
   static const String notificationChannelId = 'compass40_tracking_channel';
 
@@ -76,6 +77,11 @@ class AppConstants {
   static const int loadedTrackLineStyleDefault = 3;
   static const String prefMapLineScale = 'mapLineScale';
   static const double mapLineScaleDefault = 1.0;
+
+  static const String prefMapButtonOpacity = 'mapButtonOpacity';
+  static const double mapButtonOpacityDefault = 0.3;
+
+  static const String prefLastXmlDirectory = 'lastXmlDirectory';
   static const double trackDashLength = 12.0;
   static const double trackDashGap = 8.0;
   static const double trackDotStep = 15.0;

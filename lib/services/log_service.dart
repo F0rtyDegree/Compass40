@@ -87,6 +87,7 @@ Future<void> saveLogEntries(List<LogItem> logItems) async {
     required List<LogItem> currentLogItems,
     required GpsData currentGpsData,
     required double magneticDeclination,
+    int? forcedNumber,
   }) async {
     return _synchronized(() async {
       if (currentGpsData.latitude == null || currentGpsData.longitude == null) {
@@ -112,9 +113,10 @@ Future<void> saveLogEntries(List<LogItem> logItems) async {
       }
 
       final existingTrackEntries = logItems.whereType<LogEntry>();
-      final newId = existingTrackEntries.isEmpty
-          ? 1
-          : existingTrackEntries.map((e) => e.id).reduce(math.max) + 1;
+      final newId = forcedNumber ??
+          (existingTrackEntries.isEmpty
+              ? 1
+              : existingTrackEntries.map((e) => e.id).reduce(math.max) + 1);
 
       final newEntry = LogEntry(
         id: newId,

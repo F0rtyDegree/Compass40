@@ -274,16 +274,27 @@ Future<void> setCompassMode(CompassMode mode) async {
   }
 
   Future<void> setWaypoint() async {
+    final gps = state.gpsDataNotifier.value;
+    if (gps.latitude == null || gps.longitude == null) return;
+
+    final wpNumber = await _trackRecorder.addWaypoint(
+      gps.latitude!,
+      gps.longitude!,
+      DateTime.now(),
+    );
+
     final result = await logService.setWaypoint(
       currentLogItems: state.logItems,
-      currentGpsData: state.gpsDataNotifier.value,
+      currentGpsData: gps,
       magneticDeclination: state.magneticDeclination,
+      forcedNumber: wpNumber,
     );
     if (result == null) return;
     setState(() {
       state.logItems = result.logItems;
       state.waypoint = result.waypoint;
     });
+    await MapScreenController().onWaypointAdded();
   }
 
   Future<void> clearWaypoint() async {
@@ -571,7 +582,8 @@ Future<void> setCompassMode(CompassMode mode) async {
   Future<void> finalizeTrackAndExport() async {
     await _trackRecorder.stop();
     final trackPoints = await _trackRecorder.getTrackPoints();
-    if (trackPoints.isEmpty) {
+    final waypoints = await _trackRecorder.getWaypoints();
+    if (trackPoints.isEmpty && waypoints.isEmpty) {
       await _trackRecorder.clear();
       return;
     }
@@ -589,7 +601,7 @@ Future<void> setCompassMode(CompassMode mode) async {
     final filePath = '${dir.path}/$fileName';
 
     await GpxExportService.exportGpx(
-      logItems: state.logItems,
+      waypoints: waypoints,
       trackPoints: trackPoints,
       outputPath: filePath,
     );

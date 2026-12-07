@@ -24,6 +24,17 @@ class MapFollowController {
   int autoZoomStartY = AppConstants.autoZoomStartYDefault;
   double autoZoomMinDistanceMeters =
       AppConstants.autoZoomMinDistanceDefaultMeters;
+  bool _autoZoomPausedByManual = false;
+
+  void pauseAutoZoomUntilRestart() {
+    if (state.followMode) {
+      _autoZoomPausedByManual = true;
+    }
+  }
+
+  void resumeAutoZoom() {
+    _autoZoomPausedByManual = false;
+  }
 
   MapFollowController({
     required this.state,
@@ -57,7 +68,7 @@ class MapFollowController {
     required double userLat,
     required double userLon,
   }) {
-    if (!state.followMode || !autoZoomEnabled) return;
+    if (!state.followMode || !autoZoomEnabled || _autoZoomPausedByManual) return;
     if (state.viewportSize == null || state.imageSize == null) return;
 
     Offset? targetImagePoint;
@@ -136,6 +147,7 @@ class MapFollowController {
       );
       return;
     }
+    _autoZoomPausedByManual = false;
     setState(() {
       state.followMode = true;
       state.crosshairInCenter = false;
@@ -149,6 +161,7 @@ class MapFollowController {
   }
 
   void disableFollowMode() {
+    _autoZoomPausedByManual = false;
     setState(() {
       state.followMode = false;
       state.crosshairInCenter = true;

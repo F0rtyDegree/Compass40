@@ -1,9 +1,8 @@
 import 'dart:io';
-import '../log_entry.dart';
 
 class GpxExportService {
   static Future<void> exportGpx({
-    required List<LogItem> logItems,
+    required List<(int number, String time, double lat, double lon)> waypoints,
     required List<(String time, double lat, double lon)> trackPoints,
     required String outputPath,
   }) async {
@@ -12,21 +11,14 @@ class GpxExportService {
     buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
     buffer.writeln('<gpx version="1.1" creator="Compass40">');
 
-    // --- 1. Waypoints: КП (LogEntry) ---
-    final kpEntries = logItems.whereType<LogEntry>().toList();
-    for (int i = 0; i < kpEntries.length; i++) {
-      final entry = kpEntries[i];
-      final lat = entry.latitude.toStringAsFixed(6);
-      final lon = entry.longitude.toStringAsFixed(6);
-      final time = entry.timestamp.toUtc().toIso8601String();
-      final name = 'КП${i + 1}';
-      final desc = entry.distance != null && entry.bearing != null
-          ? '${entry.distance!.round()}м ${entry.bearing!.round()}°'
-          : '---';
+    // --- 1. Waypoints: КП из независимого CSV-файла ---
+    for (final (number, time, latVal, lonVal) in waypoints) {
+      final lat = latVal.toStringAsFixed(6);
+      final lon = lonVal.toStringAsFixed(6);
+      final name = 'КП$number';
       buffer.writeln('  <wpt lat="$lat" lon="$lon">');
       buffer.writeln('    <time>$time</time>');
       buffer.writeln('    <name>$name</name>');
-      buffer.writeln('    <desc><![CDATA[$desc]]></desc>');
       buffer.writeln('  </wpt>');
     }
 
